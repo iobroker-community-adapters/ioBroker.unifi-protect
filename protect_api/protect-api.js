@@ -437,7 +437,7 @@ class ProtectApi {
         try {
             this.log.debug(`[getFullNameById][CAMERAID: ${cameraid}]`);
             if (this.Cameras == null) return 'Not initialized properly';
-            const camera = this.Cameras.find(x => x.id = cameraid);
+            const camera = this.Cameras.find(x => x.id === cameraid);
             const cameraName = this.getDeviceName(camera);
 
             // Returns: NVR [NVR Type] Camera [Camera Type]
