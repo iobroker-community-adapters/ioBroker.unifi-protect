@@ -67,6 +67,8 @@ This adapter would not have been possible without the great work of Peter Baumer
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+- (jkl2e) Fix smart detection events being dropped as duplicates (event ids are UUIDs now)
+- (jkl2e) Fix getFullNameById overwriting camera ids (assignment instead of comparison)
 - (copilot) Adapter requires node.js >= 22.19.0 now
 - (copilot) Adapter requires node.js >= 22 now
 - (copilot) Adapter requires admin >= 7.7.22 now
