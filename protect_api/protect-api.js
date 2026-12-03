@@ -205,8 +205,20 @@ class ProtectApi {
             this.updatesWebsocket.on('message', this.heartbeatUpdatesWebsocket.bind(this));
             this.updatesWebsocket.on('open', this.heartbeatUpdatesWebsocket.bind(this));
             this.updatesWebsocket.on('ping', this.heartbeatUpdatesWebsocket.bind(this));
+            this.updatesWebsocket.on('pong', this.heartbeatUpdatesWebsocket.bind(this)); // A pong to our own ping counts as a sign of life.
+
+            // Ping the controller ourselves, so the connection is not dropped during quiet periods without any events.
+            if (this.updatesWebsocketPingTimer) clearInterval(this.updatesWebsocketPingTimer);
+            this.updatesWebsocketPingTimer = setInterval(() => {
+                if (this.updatesWebsocket === ws && ws.readyState === WebSocket.OPEN) {
+                    try { ws.ping(); } catch (e) { /* ignore, the heartbeat timer will handle it */ }
+                }
+            }, settings.PROTECT_EVENTS_PING_INTERVAL * 1000);
+
             this.updatesWebsocket.on('close', () => {
 
+                // Ignore events of an old websocket, they must not tear down a newer connection.
+                if (this.updatesWebsocket !== ws) return;
                 if (this.updatesWebsocketHeartbeatTimer)
                     clearTimeout(this.updatesWebsocketHeartbeatTimer);
                 this.disconnect();
@@ -214,6 +226,8 @@ class ProtectApi {
             });
 
             this.updatesWebsocket.on('error', (error) => {
+
+                if (this.updatesWebsocket !== ws) return;
 
                 // If we're closing before fully established it's because we're shutting down the API - ignore it.
                 if (error.message !== 'WebSocket was closed before the connection was established') {
@@ -292,6 +306,7 @@ class ProtectApi {
 
         // We use terminate() to immediately destroy the connection, instead of close(), which waits for the close timer.
         this.updatesWebsocketHeartbeatTimer = setTimeout(() => {
+            this.log.debug(`${this.config.protectip}: No sign of life from the realtime update events API, reconnecting.`);
             this.disconnect();
         }, settings.PROTECT_EVENTS_HEARTBEAT_INTERVAL * 1000);
     }
@@ -481,12 +496,29 @@ class ProtectApi {
 
     disconnect() {
         this.log.debug(`${this.config.protectip}: Disconnecting websocket!`);
-        if (this.updatesWebsocket) this.updatesWebsocket.terminate();
+        const ws = this.updatesWebsocket;
         this.updatesWebsocket = null;
         this.updatesWebsocketConfigured = false;
+        if (this.updatesWebsocketHeartbeatTimer) clearTimeout(this.updatesWebsocketHeartbeatTimer);
+        if (this.updatesWebsocketPingTimer) clearInterval(this.updatesWebsocketPingTimer);
+        this.updatesWebsocketPingTimer = null;
+        if (ws) ws.terminate();
+
+        // Reconnect shortly after an established connection was lost instead of waiting for the next polling cycle.
+        // Only if a websocket existed, so an unreachable controller does not cause a reconnect loop.
+        if (ws && !this.unloading && !this.reconnectTimer) {
+            this.reconnectTimer = setTimeout(() => {
+                this.reconnectTimer = null;
+                if (!this.unloading && !this.updatesWebsocket) {
+                    this.refreshDevices().catch((e) => this.log.debug(`${this.config.protectip}: Reconnect failed: ${e}`));
+                }
+            }, settings.PROTECT_EVENTS_RECONNECT_DELAY * 1000);
+        }
     }
 
     unload() {
+        this.unloading = true;
+        if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
         this.clearLoginCredentials();
         if (this.updatesWebsocketHeartbeatTimer) {
             clearTimeout(this.updatesWebsocketHeartbeatTimer);
