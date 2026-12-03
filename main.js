@@ -14,6 +14,9 @@ const fs = require('fs');
 const ProtectApi = require('./protect_api/protect-api');
 const ProtectUpdateEvents = require('./protect_api/protect-update-events');
 
+// UniFi OS sessions expire after 2 hours, renew a bit earlier
+const TOKEN_RENEW_INTERVAL = 100 * 60 * 1000;
+
 // Load your modules here, e.g.:
 // const fs = require("fs");
 
@@ -255,6 +258,7 @@ class UnifiProtect extends utils.Adapter {
                 this.log.error("Couldn't login.");
             });
             this.gotToken = true;
+            this.tokenTime = Date.now();
         }
     }
 
@@ -269,7 +273,10 @@ class UnifiProtect extends utils.Adapter {
 
     async updateData(onReady = false) {
         if (this.config.protectip != '127.0.0.1') {
-            await this.renewToken();
+            // The UniFi OS session expires after 2 hours. Renew it proactively
+            // instead of waiting for a 401/403 that is logged as an error.
+            const tokenExpiring = this.tokenTime && Date.now() - this.tokenTime > TOKEN_RENEW_INTERVAL;
+            await this.renewToken(!!tokenExpiring);
             if (this.camerasDone && this.gotToken) {
                 this.getCameraList(onReady);
             }
