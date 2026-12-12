@@ -67,6 +67,7 @@ This adapter would not have been possible without the great work of Peter Baumer
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+- (jkl2e) Keep the realtime events websocket alive with pings and reconnect immediately, so events are no longer lost during quiet periods
 - (copilot) Adapter requires node.js >= 22.19.0 now
 - (copilot) Adapter requires node.js >= 22 now
 - (copilot) Adapter requires admin >= 7.7.22 now
