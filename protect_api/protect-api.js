@@ -23,6 +23,7 @@ class ProtectApi {
         this.apiErrorCount = 0;
         this.apiLastSuccess = 0;
         this.updatesWebsocketConfigured = false;
+        this.onUpdatesWebsocketCreated = null; // Set by ProtectUpdateEvents to attach its message handler.
         this.clearLoginCredentials();
     }
 
@@ -180,6 +181,14 @@ class ProtectApi {
             return false;
         }
 
+        // Check again after the await: a parallel call may have connected in the meantime, or the adapter is stopping.
+        if (this.unloading) {
+            return false;
+        }
+        if (this.updatesWebsocket) {
+            return true;
+        }
+
         const params = new URLSearchParams({ lastUpdateId: this.bootstrap.lastUpdateId });
 
         this.log.debug(`Update listener: ${this.updatesUrl()}?${params.toString()}`);
@@ -237,6 +246,9 @@ class ProtectApi {
                 this.disconnect();
 
             });
+
+            // Attach the event processing right away, so no events are missed until the next checkTimer() run.
+            if (this.onUpdatesWebsocketCreated) this.onUpdatesWebsocketCreated();
 
             this.log.info(`${this.config.protectip}: Connected to the UniFi realtime update events API.`);
         } catch (error) {
