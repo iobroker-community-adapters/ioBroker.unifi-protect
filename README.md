@@ -66,6 +66,10 @@ This adapter would not have been possible without the great work of Peter Baumer
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (GermanBluefox) `isMotionDetected` of the cameras is updated immediately by the realtime events and not only by polling
+* (GermanBluefox) Wrong types of states created by older versions are corrected at the start, so the message "has to be stringified" no longer appears
+
 ### 2.1.1 (2026-12-26)
 * (GermanBluefox) The realtime connection uses the configured port now. Before, it always used port 443
 
