@@ -19,7 +19,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/iobroker-community-adapters/ioBroker.unifi-protect.git"
+    "url": "git+https://github.com/iobroker-community-adapters/ioBroker.unifi-protect.git"
   },
   "engines": {
     "node": ">=22.19.0"
@@ -41,7 +41,8 @@
     "@types/iobroker": "npm:@iobroker/types@^8.0.0",
     "@types/node": "^22.20.8",
     "@types/ws": "^8.18.1",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "@iobroker/types": "^8.0.2"
   },
   "main": "main.js",
   "files": [
