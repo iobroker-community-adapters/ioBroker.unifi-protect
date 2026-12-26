@@ -20,14 +20,14 @@ class ProtectUpdateEvents {
         await this.protect.setObjectNotExistsAsync('realTimeEvents', {
             type: 'device',
             common: {
-                name: 'realTimeEvents'
+                name: 'realTimeEvents',
             },
             native: {},
         });
         await this.protect.setObjectNotExistsAsync('realTimeEvents.lastMotion', {
             type: 'channel',
             common: {
-                name: 'lastMotion'
+                name: 'lastMotion',
             },
             native: {},
         });
@@ -67,7 +67,7 @@ class ProtectUpdateEvents {
         await this.protect.setObjectNotExistsAsync('realTimeEvents.lastRing', {
             type: 'channel',
             common: {
-                name: 'lastRing'
+                name: 'lastRing',
             },
             native: {},
         });
@@ -107,7 +107,7 @@ class ProtectUpdateEvents {
         await this.protect.setObjectNotExistsAsync('realTimeEvents.lcdMessage', {
             type: 'channel',
             common: {
-                name: 'lcdMessage'
+                name: 'lcdMessage',
             },
             native: {},
         });
@@ -169,7 +169,7 @@ class ProtectUpdateEvents {
         await this.protect.setObjectNotExistsAsync('realTimeEvents.smartDetectZone', {
             type: 'channel',
             common: {
-                name: 'smartDetectZone'
+                name: 'smartDetectZone',
             },
             native: {},
         });
@@ -239,18 +239,18 @@ class ProtectUpdateEvents {
             },
             native: {},
         });
+        // Process events of every new websocket immediately (the objects exist now).
+        this.protectApi.onUpdatesWebsocketCreated = () => this.configureUpdatesListener();
         this.checkTimer();
     }
 
     update() {
-
         // Configure the updates API listener, if needed. This needs to be called
         // regularly because the connection to the update events websocket can be shutdown and reopened.
         this.configureUpdatesListener();
 
         return true;
     }
-
 
     configureUpdatesListener() {
         if (this.protectApi.updatesWebsocketConfigured) {
@@ -259,18 +259,20 @@ class ProtectUpdateEvents {
         }
         if (!this.protectApi.updatesWebsocket) {
             this.log.debug('Websocket: Waiting for websocket to be open.');
-            this.protectApi.bootstrapProtect();
+            // Never let a failed bootstrap end the adapter (unhandled rejection), retry with the next update.
+            this.protectApi.bootstrapProtect().catch(e => this.log.warn(`bootstrapProtect: ${e && e.message}`));
             return false;
         }
 
         this.protectApi.updatesWebsocket.on('message', event => {
-
             const updatePacket = decodeUpdatePacket(this.log, event);
 
             //this.log.debug(util.inspect(updatePacket, { colors: true, depth: null, sorted: true }));
 
             if (!updatePacket) {
-                this.log.error(`${this.config.protectip}: Unable to process message from the realtime update events API.`);
+                this.log.error(
+                    `${this.config.protectip}: Unable to process message from the realtime update events API.`,
+                );
                 return;
             }
 
@@ -283,9 +285,7 @@ class ProtectUpdateEvents {
             //
             // The payloads are what differentiate them - one updates lastMotion and the other lastRing.
             switch (updatePacket.action.modelKey) {
-
                 case 'camera': {
-
                     // We listen for the following camera update actions:
                     //   doorbell LCD updates
                     //   doorbell rings
@@ -323,7 +323,6 @@ class ProtectUpdateEvents {
                 }
 
                 case 'event': {
-
                     // We listen for the following event actions:
                     //   smart motion detection
 
@@ -345,7 +344,6 @@ class ProtectUpdateEvents {
                 }
 
                 default:
-
                     // It's not a modelKey we're interested in. We're done.
                     return;
             }
@@ -357,7 +355,6 @@ class ProtectUpdateEvents {
 
     async motionEventHandler(cameraId, motionEvent) {
         if (this.lastMotion[cameraId] >= motionEvent.id) {
-
             this.log.debug(`${this.protectApi.getFullNameById(cameraId)}: Skipping duplicate motion event.`);
             return;
         }
@@ -381,22 +378,27 @@ class ProtectUpdateEvents {
             this.protect.setState(`cameras.${cameraId}.realTimeEvents.motion.raw`, JSON.stringify(motionEvent), true);
 
             if (this.config.takeSnapshotForLastMotion) {
-                const that = this;
-
-                setTimeout(function () {
-                    const snapshotUrl = `/unifi-protect/realTimeEvents/motion/${cameraId}_snapshot.jpg`;
-                    that.protect.getSnapshot(
-                        cameraId,
-                        snapshotUrl,
-                        function (base64ImgString) {
-                            that.protect.setState(`cameras.${cameraId}.realTimeEvents.motion.snapshot`, base64ImgString, true);
-                            that.copySnapshotToLastMotion(base64ImgString);
-                        },
-                        that.config.takeSnapshotForLastMotionWidth || 640,
-                        false,
-                        true
-                    );
-                }, that.config.takeSnapshotForLastMotionDelay * 1000 || 0);
+                this.protect.setTimeout(
+                    () => {
+                        const snapshotUrl = `/unifi-protect/realTimeEvents/motion/${cameraId}_snapshot.jpg`;
+                        this.protect.getSnapshot(
+                            cameraId,
+                            snapshotUrl,
+                            base64ImgString => {
+                                this.protect.setState(
+                                    `cameras.${cameraId}.realTimeEvents.motion.snapshot`,
+                                    base64ImgString,
+                                    true,
+                                );
+                                this.copySnapshotToLastMotion(base64ImgString);
+                            },
+                            this.config.takeSnapshotForLastMotionWidth || 640,
+                            false,
+                            true,
+                        );
+                    },
+                    this.config.takeSnapshotForLastMotionDelay * 1000 || 0,
+                );
             }
         } catch (error) {
             this.log.error(`[motionEventHandlerForCam] error: ${error.message}, stack: ${error.stack}`);
@@ -404,20 +406,26 @@ class ProtectUpdateEvents {
     }
 
     async smartDetectZoneEventHandler(cameraId, smartDetectZoneEvent) {
-        if (this.smartDetectZone[cameraId] >= smartDetectZoneEvent.id) {
-
+        // Event ids are UUIDs on current Protect versions, so only skip exact duplicates.
+        if (this.smartDetectZone[cameraId] === smartDetectZoneEvent.id) {
             this.log.debug(`${this.protectApi.getFullNameById(cameraId)}: Skipping duplicate smartDetectZone event.`);
             return;
         }
 
-        this.log.debug(`smartDetectTypes: ${smartDetectZoneEvent.smartDetectTypes} for ${this.protectApi.getFullNameById(cameraId)} (eventId: ${smartDetectZoneEvent.id})`);
+        this.log.debug(
+            `smartDetectTypes: ${smartDetectZoneEvent.smartDetectTypes} for ${this.protectApi.getFullNameById(cameraId)} (eventId: ${smartDetectZoneEvent.id})`,
+        );
 
         this.protect.setState('realTimeEvents.smartDetectZone.camera', cameraId, true);
         this.protect.setState('realTimeEvents.smartDetectZone.timestamp', smartDetectZoneEvent.start, true);
         this.protect.setState('realTimeEvents.smartDetectZone.score', smartDetectZoneEvent.score, true);
         this.protect.setState('realTimeEvents.smartDetectZone.eventId', smartDetectZoneEvent.id, true);
         this.protect.setState('realTimeEvents.smartDetectZone.raw', JSON.stringify(smartDetectZoneEvent), true);
-        this.protect.setState('realTimeEvents.smartDetectZone.smartDetectTypes', JSON.stringify(smartDetectZoneEvent.smartDetectTypes), true);
+        this.protect.setState(
+            'realTimeEvents.smartDetectZone.smartDetectTypes',
+            JSON.stringify(smartDetectZoneEvent.smartDetectTypes),
+            true,
+        );
 
         this.smartDetectZone[cameraId] = smartDetectZoneEvent.id;
 
@@ -426,42 +434,85 @@ class ProtectUpdateEvents {
 
     async smartDetectZoneEventHandlerForCam(cameraId, smartDetectZoneEvent) {
         try {
-            const that = this;
-
-            this.protect.setState(`cameras.${cameraId}.realTimeEvents.smartDetect.timestamp`, smartDetectZoneEvent.start, true);
-            this.protect.setState(`cameras.${cameraId}.realTimeEvents.smartDetect.score`, smartDetectZoneEvent.score, true);
-            this.protect.setState(`cameras.${cameraId}.realTimeEvents.smartDetect.eventId`, smartDetectZoneEvent.id, true);
-            this.protect.setState(`cameras.${cameraId}.realTimeEvents.smartDetect.detectTypes`, JSON.stringify(smartDetectZoneEvent.smartDetectTypes), true);
-            this.protect.setState(`cameras.${cameraId}.realTimeEvents.smartDetect.raw`, JSON.stringify(smartDetectZoneEvent), true);
+            this.protect.setState(
+                `cameras.${cameraId}.realTimeEvents.smartDetect.timestamp`,
+                smartDetectZoneEvent.start,
+                true,
+            );
+            this.protect.setState(
+                `cameras.${cameraId}.realTimeEvents.smartDetect.score`,
+                smartDetectZoneEvent.score,
+                true,
+            );
+            this.protect.setState(
+                `cameras.${cameraId}.realTimeEvents.smartDetect.eventId`,
+                smartDetectZoneEvent.id,
+                true,
+            );
+            this.protect.setState(
+                `cameras.${cameraId}.realTimeEvents.smartDetect.detectTypes`,
+                JSON.stringify(smartDetectZoneEvent.smartDetectTypes),
+                true,
+            );
+            this.protect.setState(
+                `cameras.${cameraId}.realTimeEvents.smartDetect.raw`,
+                JSON.stringify(smartDetectZoneEvent),
+                true,
+            );
 
             if (this.config.takeSnapshotForLastMotion) {
-                setTimeout(function () {
-                    that.protect.getSnapshot(
-                        cameraId,
-                        undefined,
-                        function (base64ImgString) {
-                            that.protect.setState(`cameras.${cameraId}.realTimeEvents.smartDetect.snapshot`, base64ImgString, true);
-                            that.copySnapshotToLastMotion(base64ImgString);
-                        },
-                        that.config.takeSnapshotForLastMotionWidth || 640,
-                        false,
-                        true
-                    );
-                }, that.config.takeSnapshotForLastMotionDelay * 1000 || 0);
+                this.protect.setTimeout(
+                    () => {
+                        this.protect.getSnapshot(
+                            cameraId,
+                            undefined,
+                            base64ImgString => {
+                                this.protect.setState(
+                                    `cameras.${cameraId}.realTimeEvents.smartDetect.snapshot`,
+                                    base64ImgString,
+                                    true,
+                                );
+                                this.copySnapshotToLastMotion(base64ImgString);
+                            },
+                            this.config.takeSnapshotForLastMotionWidth || 640,
+                            false,
+                            true,
+                        );
+                    },
+                    this.config.takeSnapshotForLastMotionDelay * 1000 || 0,
+                );
             }
 
             if (this.config.downloadLastMotionThumb) {
-                this.protect.getThumbnailBase64(`cameras.${cameraId}.realTimeEvents.smartDetect.thumbnail`, `e-${smartDetectZoneEvent.id}`, true, function (base64ImgString) {
-                    that.protect.setState(`motions.lastMotion.thumbnail_image`, base64ImgString, true);
-                    that.protect.log.debug(`[smartDetectZoneEventHandlerForCam] thumbnail for last motion set (event id: ${smartDetectZoneEvent.id})`);
+                this.protect.getThumbnailBase64(
+                    `cameras.${cameraId}.realTimeEvents.smartDetect.thumbnail`,
+                    `e-${smartDetectZoneEvent.id}`,
+                    true,
+                    base64ImgString => {
+                        this.protect.setState(`motions.lastMotion.thumbnail_image`, base64ImgString, true);
+                        this.protect.log.debug(
+                            `[smartDetectZoneEventHandlerForCam] thumbnail for last motion set (event id: ${smartDetectZoneEvent.id})`,
+                        );
 
-                    // thumbnail small is only ready when thumbnail is ready
-                    that.protect.getThumbnailBase64(`cameras.${cameraId}.realTimeEvents.smartDetect.thumbnail_small`, smartDetectZoneEvent.id, true, function (base64ImgString) {
-                        that.protect.setState(`motions.lastMotion.thumbnail_image_small`, base64ImgString, true);
+                        // thumbnail small is only ready when thumbnail is ready
+                        this.protect.getThumbnailBase64(
+                            `cameras.${cameraId}.realTimeEvents.smartDetect.thumbnail_small`,
+                            smartDetectZoneEvent.id,
+                            true,
+                            base64ImgString => {
+                                this.protect.setState(
+                                    `motions.lastMotion.thumbnail_image_small`,
+                                    base64ImgString,
+                                    true,
+                                );
 
-                        that.protect.log.debug(`[smartDetectZoneEventHandlerForCam] small thumbnail for last motion set (event id: ${smartDetectZoneEvent.id})`);
-                    });
-                });
+                                this.protect.log.debug(
+                                    `[smartDetectZoneEventHandlerForCam] small thumbnail for last motion set (event id: ${smartDetectZoneEvent.id})`,
+                                );
+                            },
+                        );
+                    },
+                );
             }
         } catch (error) {
             this.log.error(`[smartDetectZoneEventHandlerForCam] error: ${error.message}, stack: ${error.stack}`);
@@ -491,44 +542,40 @@ class ProtectUpdateEvents {
     checkTimer() {
         // Clear out our last timer and set a new one.
         if (this.eventsTimer) {
-            clearTimeout(this.eventsTimer);
+            this.protect.clearTimeout(this.eventsTimer);
         }
 
         this.update();
 
         // We use terminate() to immediately destroy the connection, instead of close(), which waits for the close timer.
-        this.eventsTimer = setTimeout(() => {
+        this.eventsTimer = this.protect.setTimeout(() => {
             this.checkTimer();
         }, this.protect.config.wsCheck * 1000);
     }
 
     unload() {
         if (this.eventsTimer) {
-            clearTimeout(this.eventsTimer);
+            this.protect.clearTimeout(this.eventsTimer);
         }
     }
 
     async copySnapshotToLastMotion(base64Image) {
         const lastMotionId = 'motions.lastMotion.snapshot';
 
-        await this.protect.setObjectNotExistsAsync(
-            lastMotionId,
-            {
-                type: 'state',
-                common: {
-                    name: 'motion small thumbnail image',
-                    type: 'string',
-                    read: true,
-                    write: false,
-                    role: 'value',
-                },
-                native: {},
-            }
-        );
+        await this.protect.setObjectNotExistsAsync(lastMotionId, {
+            type: 'state',
+            common: {
+                name: 'motion small thumbnail image',
+                type: 'string',
+                read: true,
+                write: false,
+                role: 'value',
+            },
+            native: {},
+        });
 
         await this.protect.setStateAsync(lastMotionId, base64Image, true);
     }
-
 }
 
 module.exports = ProtectUpdateEvents;

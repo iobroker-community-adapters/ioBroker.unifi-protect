@@ -7,25 +7,24 @@
 // The adapter-core module gives you access to the core ioBroker functions
 // you need to create an adapter
 const utils = require('@iobroker/adapter-core');
-const tools = require('./lib/tools');
-const https = require('https');
-const Stream = require('stream').Transform;
-const fs = require('fs');
+const https = require('node:https');
+const Stream = require('node:stream').Transform;
+const fs = require('node:fs');
 const ProtectApi = require('./protect_api/protect-api');
 const ProtectUpdateEvents = require('./protect_api/protect-update-events');
 
 // UniFi OS sessions expire after 2 hours, renew a bit earlier
 const TOKEN_RENEW_INTERVAL = 100 * 60 * 1000;
 
-// Load your modules here, e.g.:
-// const fs = require("fs");
+// End login requests without any answer, otherwise the polling would wait for them forever
+const LOGIN_TIMEOUT = 30 * 1000;
 
 class UnifiProtect extends utils.Adapter {
     /**
-     * @param {Partial<ioBroker.AdapterOptions>} [options={}]
+     * @param {Partial<ioBroker.AdapterOptions>} [options] - Adapter options
      */
     constructor(options) {
-        // @ts-ignore
+        // @ts-expect-error the options may be undefined
         super({
             ...options,
             name: 'unifi-protect',
@@ -79,21 +78,6 @@ class UnifiProtect extends utils.Adapter {
      * Is called when databases are connected and adapter received configuration.
      */
     async onReady() {
-        this.getForeignObject('system.config', (err, systemConfig) => {
-            if (
-                this.config.password &&
-                (!this.supportsFeature ||
-                    !this.supportsFeature('ADAPTER_AUTO_DECRYPT_NATIVE'))
-            ) {
-                this.config.password = tools.decrypt(
-                    (systemConfig &&
-                        systemConfig.native &&
-                        systemConfig.native.secret) ||
-                    'Y5JQ6qCfnhysf9NG',
-                    this.config.password,
-                );
-            }
-        });
         try {
             await this.updateData(true);
         } catch (error) {
@@ -106,9 +90,7 @@ class UnifiProtect extends utils.Adapter {
     }
 
     async errorHandling(codePart, error) {
-        this.log.error(
-            `[${codePart}] error: ${error.message}, stack: ${error.stack}`,
-        );
+        this.log.error(`[${codePart}] error: ${error.message}, stack: ${error.stack}`);
         if (this.supportsFeature && this.supportsFeature('PLUGINS')) {
             const sentryInstance = this.getPluginInstance('sentry');
             if (sentryInstance) {
@@ -119,12 +101,13 @@ class UnifiProtect extends utils.Adapter {
 
     /**
      * Is called when adapter shuts down - callback has to be called under any circumstances!
+     *
      * @param {() => void} callback
      */
     onUnload(callback) {
         try {
             if (this.timer) {
-                clearTimeout(this.timer);
+                this.clearTimeout(this.timer);
             }
             if (this.api) {
                 this.api.unload();
@@ -134,7 +117,7 @@ class UnifiProtect extends utils.Adapter {
             }
             this.log.info('cleaned everything up...');
             callback();
-        } catch (e) {
+        } catch {
             callback();
         }
     }
@@ -156,16 +139,14 @@ class UnifiProtect extends utils.Adapter {
 
     /**
      * Is called if a subscribed state changes
+     *
      * @param {string} id
      * @param {ioBroker.State | null | undefined} state
      */
     onStateChange(id, state) {
-
         if (state) {
             // The state was changed
-            this.log.silly(
-                `state ${id} changed: ${state.val} (ack = ${state.ack})`,
-            );
+            this.log.silly(`state ${id} changed: ${state.val} (ack = ${state.ack})`);
 
             const idSplitted = id.split('.');
             if (
@@ -174,35 +155,34 @@ class UnifiProtect extends utils.Adapter {
                 idSplitted[idSplitted.length - 1] === 'thumbnail' &&
                 this.config.downloadLastMotionThumb
             ) {
-                const camId = id
-                    .replace(`${this.namespace}.cameras.`, '')
-                    .replace('.lastMotionEvent.thumbnail', '');
+                const camId = id.replace(`${this.namespace}.cameras.`, '').replace('.lastMotionEvent.thumbnail', '');
 
                 if (this.config.takeSnapshotForLastMotion) {
-                    const that = this;
-
-                    // this.getForeignState(id.replace(`.lastMotion.thumbnail`, '.host'), function (err, host) {
+                    // this.getForeignState(id.replace(`.lastMotion.thumbnail`, '.host'), (err, host) => {
                     // 	if (!err && host && host.val) {
-                    // 		that.getSnapshotFromCam(host.val, `/unifi-protect/lastMotion/${camId}_snapshot.jpg`, function (res) { }, true);
+                    // 		this.getSnapshotFromCam(host.val, `/unifi-protect/lastMotion/${camId}_snapshot.jpg`, (res) => { }, true);
                     // 	}
                     // });
 
-                    setTimeout(function () {
-                        that.getSnapshot(
-                            camId,
-                            `/unifi-protect/lastMotion/${camId}_snapshot.jpg`,
-                            function () { },
-                            that.config.takeSnapshotForLastMotionWidth || 640,
-                            true,
-                        );
-                    }, that.config.takeSnapshotForLastMotionDelay * 1000 || 0);
+                    this.setTimeout(
+                        () => {
+                            this.getSnapshot(
+                                camId,
+                                `/unifi-protect/lastMotion/${camId}_snapshot.jpg`,
+                                () => {},
+                                this.config.takeSnapshotForLastMotionWidth || 640,
+                                true,
+                            );
+                        },
+                        this.config.takeSnapshotForLastMotionDelay * 1000 || 0,
+                    );
                 }
 
                 this.log.debug(`update lastMotion thumbnail for cam ${camId}`);
                 this.getThumbnail(
                     state.val,
                     `/unifi-protect/lastMotion/${camId}.jpg`,
-                    function () { },
+                    () => {},
                     30,
                     this.config.downloadLastMotionThumbWidth || 640,
                     true,
@@ -216,18 +196,18 @@ class UnifiProtect extends utils.Adapter {
                 }
 
                 if (id.includes(`${this.namespace}.cameras.`) && id.includes(`.manualSnapshot`)) {
-                    const that = this;
-
-                    const camId = id
-                        .replace(`${this.namespace}.cameras.`, '')
-                        .replace('.manualSnapshot', '');
+                    const camId = id.replace(`${this.namespace}.cameras.`, '').replace('.manualSnapshot', '');
 
                     const snapshotUrl = `/unifi-protect/manual/${camId}/${new Date().getTime().toString()}.jpg`;
                     this.getSnapshot(
                         camId,
                         snapshotUrl,
-                        function () {
-                            that.setStateAsync(id.replace(`.manualSnapshot`, `.manualSnapshotUrl`), '/vis.0' + snapshotUrl, true);
+                        () => {
+                            this.setStateAsync(
+                                id.replace(`.manualSnapshot`, `.manualSnapshotUrl`),
+                                `/vis.0${snapshotUrl}`,
+                                true,
+                            );
                         },
                         this.config.takeSnapshotManualWidth || 640,
                         true,
@@ -241,11 +221,7 @@ class UnifiProtect extends utils.Adapter {
     }
 
     async renewToken(force = false) {
-        if (
-            (!this.apiAuthBearerToken && !this.isUnifiOS) ||
-            (!this.csrfToken && this.isUnifiOS) ||
-            force
-        ) {
+        if ((!this.apiAuthBearerToken && !this.isUnifiOS) || (!this.csrfToken && this.isUnifiOS) || force) {
             const opt = await this.determineEndpointStyle().catch(() => {
                 this.log.error("Couldn't determine Endpoint Style.");
             });
@@ -265,9 +241,7 @@ class UnifiProtect extends utils.Adapter {
     updateCookie(cookie) {
         if (cookie) {
             this.cookies = cookie;
-            this.csrfToken = JSON.parse(
-                new Buffer(cookie.split('.')[1], 'base64').toString('ascii'),
-            ).csrfToken;
+            this.csrfToken = JSON.parse(Buffer.from(cookie.split('.')[1], 'base64').toString('ascii')).csrfToken;
         }
     }
 
@@ -285,12 +259,10 @@ class UnifiProtect extends utils.Adapter {
             }
         }
         if (this.api) {
-            this.api.refreshDevices();
+            // Never let a failed refresh end the adapter (unhandled rejection -> UNCAUGHT_EXCEPTION -> restart loop).
+            this.api.refreshDevices().catch(e => this.log.warn(`refreshDevices: ${e && e.message}`));
         }
-        this.timer = setTimeout(
-            () => this.updateData(),
-            this.config.interval * 1000,
-        );
+        this.timer = this.setTimeout(() => this.updateData(), this.config.interval * 1000);
     }
 
     determineEndpointStyle() {
@@ -301,7 +273,9 @@ class UnifiProtect extends utils.Adapter {
                 resolveWithFullResponse: true,
                 rejectUnauthorized: false,
             };
-            const req = https.request(options, (res) => {
+            const req = https.request(options, res => {
+                // the body is not needed, but the socket is only released if it was read
+                res.resume();
                 if (res.statusCode === 302 && res.headers['location'] === '/manage') {
                     resolve({
                         isUnifiOS: false,
@@ -314,7 +288,6 @@ class UnifiProtect extends utils.Adapter {
                             isUnifiOS: true,
                             csrfToken: res.headers['x-csrf-token'],
                         });
-
                     } else {
                         resolve({
                             isUnifiOS: true,
@@ -323,12 +296,15 @@ class UnifiProtect extends utils.Adapter {
                         });
                     }
                 } else {
-                    this.log.error('failed to detect UniFiOS status');
+                    this.log.error(`failed to detect UniFiOS status: Status Code: ${res.statusCode}`);
+                    reject();
                 }
             });
 
-            req.on('error', (e) => {
-                this.log.error('determineEndpointStyle ' + JSON.stringify(e));
+            req.setTimeout(LOGIN_TIMEOUT, () => req.destroy(new Error('Timeout')));
+
+            req.on('error', e => {
+                this.log.error(`determineEndpointStyle ${JSON.stringify(e)}`);
                 reject();
             });
             req.end();
@@ -355,33 +331,37 @@ class UnifiProtect extends utils.Adapter {
             const options = {
                 hostname: this.config.protectip,
                 port: this.config.protectport,
-                path: this.isUnifiOS
-                    ? this.paths.loginUnifiOS
-                    : this.paths.login,
+                path: this.isUnifiOS ? this.paths.loginUnifiOS : this.paths.login,
                 method: 'POST',
                 rejectUnauthorized: false,
                 resolveWithFullResponse: true,
                 headers: headers,
             };
 
-            const req = https.request(options, (res) => {
+            const req = https.request(options, res => {
+                res.resume();
                 if (res.statusCode == 200) {
                     if (this.isUnifiOS) {
                         this.updateCookie(
-                            typeof res.headers['set-cookie'] !== 'undefined' ? res.headers['set-cookie'][0].replace(/(;.*)/i, '') : reject(),
+                            typeof res.headers['set-cookie'] !== 'undefined'
+                                ? res.headers['set-cookie'][0].replace(/(;.*)/i, '')
+                                : reject(),
                         );
                     }
                     resolve(res.headers['authorization']);
                 } else if (res.statusCode == 401 || res.statusCode == 403) {
-                    this.log.error(
-                        'getApiAuthBearerToken: Unifi Protect reported authorization failure',
-                    );
+                    this.log.error('getApiAuthBearerToken: Unifi Protect reported authorization failure');
+                    reject();
+                } else {
+                    this.log.error(`login: Status Code: ${res.statusCode}`);
                     reject();
                 }
             });
 
-            req.on('error', (e) => {
-                this.log.error('login ' + JSON.stringify(e));
+            req.setTimeout(LOGIN_TIMEOUT, () => req.destroy(new Error('Timeout')));
+
+            req.on('error', e => {
+                this.log.error(`login ${JSON.stringify(e)}`);
                 if (e['code'] == 'ECONNRESET') {
                     this.renewToken(true);
                 }
@@ -402,29 +382,27 @@ class UnifiProtect extends utils.Adapter {
                 method: 'POST',
                 rejectUnauthorized: false,
                 headers: {
-                    Authorization: 'Bearer ' + this.apiAuthBearerToken,
+                    Authorization: `Bearer ${this.apiAuthBearerToken}`,
                 },
             };
 
-            const req = https.request(options, (res) => {
+            const req = https.request(options, res => {
                 let data = '';
-                res.on('data', (d) => {
+                res.on('data', d => {
                     data += d;
                 });
                 res.on('end', () => {
                     if (res.statusCode == 200) {
                         resolve(JSON.parse(data).accessKey);
                     } else if (res.statusCode == 401 || res.statusCode == 403) {
-                        this.log.error(
-                            'getApiAccessKey: Unifi Protect reported authorization failure',
-                        );
+                        this.log.error('getApiAccessKey: Unifi Protect reported authorization failure');
                         this.renewToken(true);
                         reject();
                     }
                 });
             });
 
-            req.on('error', (e) => {
+            req.on('error', e => {
                 this.log.error(e.toString());
                 reject();
             });
@@ -436,9 +414,7 @@ class UnifiProtect extends utils.Adapter {
         const options = {
             hostname: this.config.protectip,
             port: this.config.protectport,
-            path: this.isUnifiOS
-                ? this.paths.camerasUnifiOS
-                : this.paths.cameras,
+            path: this.isUnifiOS ? this.paths.camerasUnifiOS : this.paths.cameras,
             method: 'GET',
             rejectUnauthorized: false,
             resolveWithFullResponse: true,
@@ -452,35 +428,34 @@ class UnifiProtect extends utils.Adapter {
             };
         } else {
             options.headers = {
-                Authorization: 'Bearer ' + this.apiAuthBearerToken,
+                Authorization: `Bearer ${this.apiAuthBearerToken}`,
             };
         }
 
-        const req = https.request(options, (res) => {
+        const req = https.request(options, res => {
             let data = '';
             this.camerasDone = false;
-            res.on('data', (d) => {
+            res.on('data', d => {
                 data += d;
             });
             res.on('end', () => {
                 if (res.statusCode == 200) {
                     if (this.isUnifiOS) {
                         this.updateCookie(
-                            typeof res.headers['set-cookie'] !== 'undefined' ? res.headers['set-cookie'][0].replace(/(;.*)/i, '') : this.log.silly('Couldnt update cookie'),
+                            typeof res.headers['set-cookie'] !== 'undefined'
+                                ? res.headers['set-cookie'][0].replace(/(;.*)/i, '')
+                                : this.log.silly('Couldnt update cookie'),
                         );
                     }
                     const cameras = JSON.parse(data);
                     this.createOwnDevice('cameras', 'Cameras');
                     let stateArray = [];
 
-                    cameras.forEach((camera) => {
-                        this.createOwnChannel(
-                            'cameras.' + camera.id,
-                            camera.name,
-                        );
+                    cameras.forEach(camera => {
+                        this.createOwnChannel(`cameras.${camera.id}`, camera.name);
                         Object.entries(camera).forEach(([key, value]) => {
                             stateArray = this.createOwnState(
-                                'cameras.' + camera.id + '.' + key,
+                                `cameras.${camera.id}.${key}`,
                                 value,
                                 key,
                                 stateArray,
@@ -489,22 +464,15 @@ class UnifiProtect extends utils.Adapter {
                             );
                         });
 
-                        const channelFilter = this.config.statesFilter[
-                            'cameras'
-                        ].filter((x) => x.includes('lastMotionEvent'));
+                        const channelFilter = this.config.statesFilter['cameras'].filter(x =>
+                            x.includes('lastMotionEvent'),
+                        );
                         if (channelFilter.length > 0) {
-                            this.getLastMotionEventForCam(
-                                camera.id,
-                                camera.lastMotion,
-                                onReady,
-                            );
+                            this.getLastMotionEventForCam(camera.id, camera.lastMotion, onReady);
                         }
-
-
 
                         if (onReady) {
                             const thumbnailUrlId = `cameras.${camera.id}.lastMotionEvent.thumbnailUrl`;
-                            const that = this;
                             if (this.config.downloadLastMotionThumb) {
                                 this.setObjectNotExists(
                                     thumbnailUrlId,
@@ -519,8 +487,8 @@ class UnifiProtect extends utils.Adapter {
                                         },
                                         native: {},
                                     },
-                                    function () {
-                                        that.setState(
+                                    () => {
+                                        this.setState(
                                             thumbnailUrlId,
                                             `/vis.0/unifi-protect/lastMotion/${camera.id}.jpg`,
                                             true,
@@ -546,8 +514,8 @@ class UnifiProtect extends utils.Adapter {
                                         },
                                         native: {},
                                     },
-                                    function () {
-                                        that.setState(
+                                    () => {
+                                        this.setState(
                                             snapshotUrl,
                                             `/vis.0/unifi-protect/lastMotion/${camera.id}_snapshot.jpg`,
                                             true,
@@ -559,9 +527,7 @@ class UnifiProtect extends utils.Adapter {
                             }
 
                             for (const sub of this.cameraSubscribleStates) {
-                                this.subscribeStates(
-                                    `cameras.${camera.id}.${sub}`,
-                                );
+                                this.subscribeStates(`cameras.${camera.id}.${sub}`);
                             }
 
                             // Create Button to take a snapshot
@@ -576,30 +542,27 @@ class UnifiProtect extends utils.Adapter {
                                         role: 'button',
                                         read: false,
                                         write: true,
-                                        desc: 'Take a snapshot and store it in /vis.0/unifi-protect/'
+                                        desc: 'Take a snapshot and store it in /vis.0/unifi-protect/',
                                     },
                                     native: {},
                                 },
-                                function () {
-                                    that.subscribeStates(manualSnapshotBtnId);
-                                }
+                                () => {
+                                    this.subscribeStates(manualSnapshotBtnId);
+                                },
                             );
 
                             const manualSnapshotURL = `cameras.${camera.id}.manualSnapshotUrl`;
-                            this.setObjectNotExists(
-                                manualSnapshotURL,
-                                {
-                                    type: 'state',
-                                    common: {
-                                        name: 'manual snapshot url',
-                                        type: 'string',
-                                        read: true,
-                                        write: false,
-                                        role: 'value',
-                                    },
-                                    native: {},
-                                }
-                            );
+                            this.setObjectNotExists(manualSnapshotURL, {
+                                type: 'state',
+                                common: {
+                                    name: 'manual snapshot url',
+                                    type: 'string',
+                                    read: true,
+                                    write: false,
+                                    role: 'value',
+                                },
+                                native: {},
+                            });
 
                             this.createCameraRealTimeStates(camera.id);
                         }
@@ -609,18 +572,19 @@ class UnifiProtect extends utils.Adapter {
                         this.camerasDone = true;
                     });
                 } else if (res.statusCode == 401 || res.statusCode == 403) {
-                    this.log.error(
-                        'getCameraList: Unifi Protect reported authorization failure',
-                    );
+                    this.log.error('getCameraList: Unifi Protect reported authorization failure');
                     this.camerasDone = true;
                     this.renewToken(true);
+                } else {
+                    this.camerasDone = true;
+                    this.log.error(`getCameraList: Status Code: ${res.statusCode}`);
                 }
             });
         });
 
-        req.on('error', (e) => {
+        req.on('error', e => {
             this.camerasDone = true;
-            this.log.error('getCameraList ' + JSON.stringify(e));
+            this.log.error(`getCameraList ${JSON.stringify(e)}`);
             if (e['code'] == 'ECONNRESET') {
                 this.renewToken(true);
             }
@@ -635,12 +599,13 @@ class UnifiProtect extends utils.Adapter {
         const options = {
             hostname: this.config.protectip,
             port: this.config.protectport,
-            path: (this.isUnifiOS
-                ? this.paths.eventsUnifiOS + `?limit=1&camera=${cameraId}&types=` +
-                Object.keys(this.config.motionTypes)
-                    .filter((key) => this.config.motionTypes[key] === true)
-                    .join('&types=')
-                : this.paths.events + `?type=motion&orderDirection=DESC&camera=${cameraId}&end=${eventEnd}&start=${eventStart}`),
+            path: this.isUnifiOS
+                ? `${this.paths.eventsUnifiOS}?limit=1&camera=${cameraId}&types=${Object.keys(this.config.motionTypes)
+                      .filter(key => this.config.motionTypes[key] === true)
+                      .join('&types=')}`
+                : `${
+                      this.paths.events
+                  }?type=motion&orderDirection=DESC&camera=${cameraId}&end=${eventEnd}&start=${eventStart}`,
             method: 'GET',
             rejectUnauthorized: false,
             resolveWithFullResponse: true,
@@ -654,60 +619,55 @@ class UnifiProtect extends utils.Adapter {
             };
         } else {
             options.headers = {
-                Authorization: 'Bearer ' + this.apiAuthBearerToken,
+                Authorization: `Bearer ${this.apiAuthBearerToken}`,
             };
         }
 
-        const req = https.request(options, (res) => {
+        const req = https.request(options, res => {
             let data = '';
-            res.on('data', (d) => {
+            res.on('data', d => {
                 data += d;
             });
             res.on('end', () => {
                 if (res.statusCode == 200) {
                     if (this.isUnifiOS) {
                         this.updateCookie(
-                            typeof res.headers['set-cookie'] !== 'undefined' ? res.headers['set-cookie'][0].replace(/(;.*)/i, '') : this.log.silly('Couldnt update cookie'),
+                            typeof res.headers['set-cookie'] !== 'undefined'
+                                ? res.headers['set-cookie'][0].replace(/(;.*)/i, '')
+                                : this.log.silly('Couldnt update cookie'),
                         );
                     }
                     const motionEvents = JSON.parse(data);
 
                     if (motionEvents.length > 0) {
                         let stateArray = [];
-                        Object.entries(motionEvents[0]).forEach(
-                            ([key, value]) => {
-                                stateArray = this.createOwnState(
-                                    'cameras.' +
-                                    cameraId +
-                                    '.lastMotionEvent.' +
-                                    key,
-                                    value,
-                                    key,
-                                    stateArray,
-                                    this.config.statesFilter['cameras'],
-                                    onReady,
-                                );
-                            },
-                        );
+                        Object.entries(motionEvents[0]).forEach(([key, value]) => {
+                            stateArray = this.createOwnState(
+                                `cameras.${cameraId}.lastMotionEvent.${key}`,
+                                value,
+                                key,
+                                stateArray,
+                                this.config.statesFilter['cameras'],
+                                onReady,
+                            );
+                        });
                         this.processStateChanges(stateArray, this, () => {
                             this.motionsDone = true;
                         });
                     }
                 } else if (res.statusCode == 401 || res.statusCode == 403) {
-                    this.log.error(
-                        'getMotionEvents: Unifi Protect reported authorization failure',
-                    );
+                    this.log.error('getMotionEvents: Unifi Protect reported authorization failure');
                     this.motionsDone = true;
                     this.renewToken(true);
                 } else {
                     this.motionsDone = true;
-                    this.log.error('Status Code: ' + res.statusCode);
+                    this.log.error(`Status Code: ${res.statusCode}`);
                 }
             });
         });
 
-        req.on('error', (e) => {
-            this.log.error('getMotionEvents ' + JSON.stringify(e));
+        req.on('error', e => {
+            this.log.error(`getMotionEvents ${JSON.stringify(e)}`);
             if (e['code'] == 'ECONNRESET') {
                 this.renewToken(true);
             }
@@ -719,23 +679,19 @@ class UnifiProtect extends utils.Adapter {
     getMotionEvents(onReady) {
         this.motionsDone = false;
         const now = Date.now();
-        const eventStart =
-            now -
-            (this.config.getMotions
-                ? this.config.secMotions
-                : this.config.interval + 10) *
-            1000;
+        const eventStart = now - (this.config.getMotions ? this.config.secMotions : this.config.interval + 10) * 1000;
         const eventEnd = now + 10 * 1000;
 
         const options = {
             hostname: this.config.protectip,
             port: this.config.protectport,
-            path: (this.isUnifiOS
-                ? this.paths.eventsUnifiOS + `?end=${eventEnd}&start=${eventStart}&types=` +
-                Object.keys(this.config.motionTypes)
-                    .filter((key) => this.config.motionTypes[key] === true)
-                    .join('&types=')
-                : this.paths.events + `?type=motion&end=${eventEnd}&start=${eventStart}`),
+            path: this.isUnifiOS
+                ? `${this.paths.eventsUnifiOS}?end=${eventEnd}&start=${eventStart}&types=${Object.keys(
+                      this.config.motionTypes,
+                  )
+                      .filter(key => this.config.motionTypes[key] === true)
+                      .join('&types=')}`
+                : `${this.paths.events}?type=motion&end=${eventEnd}&start=${eventStart}`,
             method: 'GET',
             rejectUnauthorized: false,
             resolveWithFullResponse: true,
@@ -749,20 +705,22 @@ class UnifiProtect extends utils.Adapter {
             };
         } else {
             options.headers = {
-                Authorization: 'Bearer ' + this.apiAuthBearerToken,
+                Authorization: `Bearer ${this.apiAuthBearerToken}`,
             };
         }
 
-        const req = https.request(options, (res) => {
+        const req = https.request(options, res => {
             let data = '';
-            res.on('data', (d) => {
+            res.on('data', d => {
                 data += d;
             });
             res.on('end', () => {
                 if (res.statusCode == 200) {
                     if (this.isUnifiOS) {
                         this.updateCookie(
-                            typeof res.headers['set-cookie'] !== 'undefined' ? res.headers['set-cookie'][0].replace(/(;.*)/i, '') : this.log.silly('Couldnt update cookie'),
+                            typeof res.headers['set-cookie'] !== 'undefined'
+                                ? res.headers['set-cookie'][0].replace(/(;.*)/i, '')
+                                : this.log.silly('Couldnt update cookie'),
                         );
                     }
                     const motionEvents = JSON.parse(data);
@@ -773,17 +731,13 @@ class UnifiProtect extends utils.Adapter {
                     motionEvents
                         .slice()
                         .reverse()
-                        .forEach((motionEvent) => {
+                        .forEach(motionEvent => {
                             if (!cameras[motionEvent.camera]) {
                                 cameras[motionEvent.camera] = 0;
                             }
-                            if (
-                                cameras[motionEvent.camera] <
-                                this.config.numMotions
-                            ) {
+                            if (cameras[motionEvent.camera] < this.config.numMotions) {
                                 newMotionEvents.push(motionEvent);
-                                cameras[motionEvent.camera] =
-                                    cameras[motionEvent.camera] + 1;
+                                cameras[motionEvent.camera] = cameras[motionEvent.camera] + 1;
                             }
                         });
                     newMotionEvents.reverse();
@@ -791,20 +745,18 @@ class UnifiProtect extends utils.Adapter {
                     this.deleteOldMotionEvents(newMotionEvents);
                     this.addMotionEvents(newMotionEvents, onReady);
                 } else if (res.statusCode == 401 || res.statusCode == 403) {
-                    this.log.error(
-                        'getMotionEvents: Unifi Protect reported authorization failure',
-                    );
+                    this.log.error('getMotionEvents: Unifi Protect reported authorization failure');
                     this.motionsDone = true;
                     this.renewToken(true);
                 } else {
                     this.motionsDone = true;
-                    this.log.error('Status Code: ' + res.statusCode);
+                    this.log.error(`Status Code: ${res.statusCode}`);
                 }
             });
         });
 
-        req.on('error', (e) => {
-            this.log.error('getMotionEvents ' + JSON.stringify(e));
+        req.on('error', e => {
+            this.log.error(`getMotionEvents ${JSON.stringify(e)}`);
             if (e['code'] == 'ECONNRESET') {
                 this.renewToken(true);
             }
@@ -813,20 +765,8 @@ class UnifiProtect extends utils.Adapter {
         req.end();
     }
 
-
-
-    async getThumbnail(
-        thumb,
-        path,
-        callback,
-        retries = 5,
-        width = 640,
-        visCompatible = false,
-        base64 = false
-    ) {
+    async getThumbnail(thumb, path, callback, retries = 5, width = 640, visCompatible = false, base64 = false) {
         const height = width / 1.8;
-        const that = this;
-
         const options = {
             hostname: this.config.protectip,
             port: this.config.protectport,
@@ -842,35 +782,28 @@ class UnifiProtect extends utils.Adapter {
                 Cookie: this.cookies,
             };
             if (thumb.startsWith('e-')) {
-                options.path =
-                    this.paths.thumbUnifiOS + `${thumb}?h=${height}&w=${width}`;
+                options.path = `${this.paths.thumbUnifiOS}${thumb}?h=${height}&w=${width}`;
             } else {
-                options.path =
-                    this.paths.thumbSmallUnifiOS.replace('{0}', thumb);
+                options.path = this.paths.thumbSmallUnifiOS.replace('{0}', thumb);
             }
-
         } else {
             options.headers = {
-                Authorization: 'Bearer ' + this.apiAuthBearerToken,
+                Authorization: `Bearer ${this.apiAuthBearerToken}`,
             };
             const apiAccessKey = await this.getApiAccessKey();
-            options.path =
-                this.paths.thumb +
-                `${thumb}?accessKey=${apiAccessKey}&h=${height}&w=${width}`;
+            options.path = `${this.paths.thumb}${thumb}?accessKey=${apiAccessKey}&h=${height}&w=${width}`;
         }
 
-        const req = https.request(options, (res) => {
+        const req = https.request(options, res => {
             const data = new Stream();
-            res.on('data', (d) => {
+            res.on('data', d => {
                 data.push(d);
             });
             res.on('end', () => {
                 if (res.statusCode == 200) {
                     if (visCompatible) {
-                        this.writeFile('vis.0', path, data.read(), function () {
-                            that.log.debug(
-                                `[getThumbnail] thumb stored successfully -> /vis.0${path}`,
-                            );
+                        this.writeFile('vis.0', path, data.read(), () => {
+                            this.log.debug(`[getThumbnail] thumb stored successfully -> /vis.0${path}`);
                             callback(path);
                         });
                     } else {
@@ -883,71 +816,47 @@ class UnifiProtect extends utils.Adapter {
                             callback(base64ImgString);
                         } else {
                             fs.writeFileSync(path, data.read());
-                            that.log.debug(
-                                `[getThumbnail] thumb stored successfully -> ${path}`,
-                            );
+                            this.log.debug(`[getThumbnail] thumb stored successfully -> ${path}`);
                             callback(path);
                         }
                     }
                 } else if (res.statusCode == 401 || res.statusCode == 403) {
-                    this.log.error(
-                        'getThumbnail: Unifi Protect reported authorization failure',
-                    );
+                    this.log.error('getThumbnail: Unifi Protect reported authorization failure');
                     this.renewToken(true);
                     if (retries > 0) {
-                        setTimeout(() => {
-                            this.getThumbnail(
-                                thumb,
-                                path,
-                                callback,
-                                retries - 1,
-                                width,
-                                visCompatible,
-                                base64
-                            );
+                        this.setTimeout(() => {
+                            this.getThumbnail(thumb, path, callback, retries - 1, width, visCompatible, base64);
                         }, 1000);
                     } else {
-                        that.log.debug(`[getThumbnail] max. retries reached for ${thumb}`);
+                        this.log.debug(`[getThumbnail] max. retries reached for ${thumb}`);
                         callback(null);
                     }
                 } else {
                     if (!visCompatible) {
                         if (res.statusCode !== 404) {
-                            this.log.error(
-                                '[getThumbnail]: Status Code: ' + res.statusCode,
-                            );
+                            this.log.error(`[getThumbnail]: Status Code: ${res.statusCode}`);
                         }
                     } else {
                         // if refresh interval is very low -> protect needs time to save the image -> supress error message
                         if (res.statusCode !== 404) {
-                            this.log.error(
-                                '[getThumbnail]: Status Code: ' + res.statusCode,
-                            );
+                            this.log.error(`[getThumbnail]: Status Code: ${res.statusCode}`);
                         }
                     }
 
                     if (retries > 0) {
-                        setTimeout(() => {
-                            this.getThumbnail(
-                                thumb,
-                                path,
-                                callback,
-                                retries - 1,
-                                width,
-                                visCompatible,
-                                base64
-                            );
+                        this.setTimeout(() => {
+                            this.getThumbnail(thumb, path, callback, retries - 1, width, visCompatible, base64);
                         }, 1000);
                     } else {
-                        that.log.debug(`[getThumbnail] max. retries reached for ${thumb}`);
+                        this.log.debug(`[getThumbnail] max. retries reached for ${thumb}`);
                         callback(null);
                     }
                 }
             });
         });
 
-        req.on('error', (e) => {
-            this.log.error('getThumbnail ' + JSON.stringify(e));
+        req.on('error', e => {
+            this.log.error(`getThumbnail ${JSON.stringify(e)}`);
             if (e['code'] == 'ECONNRESET') {
                 this.renewToken(true);
             }
@@ -955,18 +864,9 @@ class UnifiProtect extends utils.Adapter {
         req.end();
     }
 
-    async getSnapshot(
-        camera,
-        path,
-        callback,
-        width = 640,
-        visCompatible = false,
-        base64 = false
-    ) {
+    async getSnapshot(camera, path, callback, width = 640, visCompatible = false, base64 = false) {
         const ts = Date.now() * 1000;
         const height = width / 1.8;
-        const that = this;
-
         const options = {
             hostname: this.config.protectip,
             port: this.config.protectport,
@@ -984,24 +884,22 @@ class UnifiProtect extends utils.Adapter {
             options.path = `/proxy/protect/api/cameras/${camera}/snapshot?ts=${ts}&h=${height}&w=${width}`;
         } else {
             options.headers = {
-                Authorization: 'Bearer ' + this.apiAuthBearerToken,
+                Authorization: `Bearer ${this.apiAuthBearerToken}`,
             };
             const apiAccessKey = await this.getApiAccessKey();
             options.path = `/api/cameras/${camera}/snapshot?accessKey=${apiAccessKey}&ts=${ts}`;
         }
 
-        const req = https.request(options, (res) => {
+        const req = https.request(options, res => {
             const data = new Stream();
-            res.on('data', (d) => {
+            res.on('data', d => {
                 data.push(d);
             });
             res.on('end', () => {
                 if (res.statusCode == 200) {
                     if (visCompatible) {
-                        this.writeFile('vis.0', path, data.read(), function () {
-                            that.log.debug(
-                                `[getSnapshot] thumb stored successfully -> /vis.0${path}`,
-                            );
+                        this.writeFile('vis.0', path, data.read(), () => {
+                            this.log.debug(`[getSnapshot] thumb stored successfully -> /vis.0${path}`);
                             callback(path);
                         });
                     } else {
@@ -1014,27 +912,21 @@ class UnifiProtect extends utils.Adapter {
                             callback(base64ImgString);
                         } else {
                             fs.writeFileSync(path, data.read());
-                            that.log.debug(
-                                `[getSnapshot] thumb stored successfully -> ${path}`,
-                            );
+                            this.log.debug(`[getSnapshot] thumb stored successfully -> ${path}`);
                             callback(path);
                         }
                     }
                 } else if (res.statusCode == 401 || res.statusCode == 403) {
-                    this.log.error(
-                        '[getSnapshot]: Unifi Protect reported authorization failure',
-                    );
+                    this.log.error('[getSnapshot]: Unifi Protect reported authorization failure');
                     this.renewToken(true);
                 } else {
-                    this.log.error(
-                        '[getSnapshot] Status Code: ' + res.statusCode,
-                    );
+                    this.log.error(`[getSnapshot] Status Code: ${res.statusCode}`);
                 }
             });
         });
 
-        req.on('error', (e) => {
-            this.log.error('[getSnapshot] ' + JSON.stringify(e));
+        req.on('error', e => {
+            this.log.error(`[getSnapshot] ${JSON.stringify(e)}`);
             if (e['code'] == 'ECONNRESET') {
                 this.renewToken(true);
             }
@@ -1043,8 +935,6 @@ class UnifiProtect extends utils.Adapter {
     }
 
     async getSnapshotFromCam(ip, path, callback, visCompatible = false) {
-        const that = this;
-
         const options = {
             hostname: ip,
             path: '/snap.jpeg',
@@ -1053,36 +943,28 @@ class UnifiProtect extends utils.Adapter {
             headers: {},
         };
 
-        const req = https.request(options, (res) => {
+        const req = https.request(options, res => {
             const data = new Stream();
-            res.on('data', (d) => {
+            res.on('data', d => {
                 data.push(d);
             });
             res.on('end', () => {
                 if (res.statusCode == 200) {
                     if (visCompatible) {
-                        this.writeFile('vis.0', path, data.read(), function () {
-                            that.log.debug(
-                                `[getSnapshotFromCam] thumb stored successfully -> /vis.0${path}`,
-                            );
+                        this.writeFile('vis.0', path, data.read(), () => {
+                            this.log.debug(`[getSnapshotFromCam] thumb stored successfully -> /vis.0${path}`);
                             callback(path);
                         });
                     } else {
                         fs.writeFileSync(path, data.read());
-                        that.log.debug(
-                            `[getSnapshotFromCam] thumb stored successfully -> ${path}`,
-                        );
+                        this.log.debug(`[getSnapshotFromCam] thumb stored successfully -> ${path}`);
                         callback(path);
                     }
                 } else if (res.statusCode == 401 || res.statusCode == 403) {
-                    this.log.error(
-                        '[getSnapshotFromCam]: Unifi Protect reported authorization failure',
-                    );
+                    this.log.error('[getSnapshotFromCam]: Unifi Protect reported authorization failure');
                     this.renewToken(true);
                 } else {
-                    this.log.error(
-                        '[getSnapshotFromCam] Status Code: ' + res.statusCode,
-                    );
+                    this.log.error(`[getSnapshotFromCam] Status Code: ${res.statusCode}`);
                 }
             });
         });
@@ -1091,12 +973,8 @@ class UnifiProtect extends utils.Adapter {
     }
 
     changeSetting(state, val) {
-        const found = state.match(
-            /cameras\.(?<cameraid>[a-z0-9]+)\.(?<parent>[a-z]+)\.(?<setting>[a-z]+)/i,
-        );
-        const found_root = state.match(
-            /cameras\.(?<cameraid>[a-z0-9]+)\.(?<setting>[a-z]+)$/i,
-        );
+        const found = state.match(/cameras\.(?<cameraid>[a-z0-9]+)\.(?<parent>[a-z]+)\.(?<setting>[a-z]+)/i);
+        const found_root = state.match(/cameras\.(?<cameraid>[a-z0-9]+)\.(?<setting>[a-z]+)$/i);
         let parent = '';
         let setting = '';
         let cameraid = '';
@@ -1125,10 +1003,7 @@ class UnifiProtect extends utils.Adapter {
         const options = {
             hostname: this.config.protectip,
             port: this.config.protectport,
-            path:
-                (this.isUnifiOS
-                    ? this.paths.camerasUnifiOS
-                    : this.paths.cameras) + cameraid,
+            path: (this.isUnifiOS ? this.paths.camerasUnifiOS : this.paths.cameras) + cameraid,
             method: 'PATCH',
             rejectUnauthorized: false,
             resolveWithFullResponse: true,
@@ -1144,24 +1019,22 @@ class UnifiProtect extends utils.Adapter {
             };
         } else {
             options.headers = {
-                Authorization: 'Bearer ' + this.apiAuthBearerToken,
+                Authorization: `Bearer ${this.apiAuthBearerToken}`,
                 'Content-Type': 'application/json; charset=utf-8',
                 'Content-Length': Buffer.byteLength(data, 'utf8'),
             };
         }
 
-        const req = https.request(options, (res) => {
+        const req = https.request(options, res => {
             if (res.statusCode == 200) {
-                this.log.debug(
-                    `Camera setting ${parent}.${setting} set to ${val}`,
-                );
+                this.log.debug(`Camera setting ${parent}.${setting} set to ${val}`);
             } else {
                 this.log.error(`Status Code: ${res.statusCode}`);
             }
         });
 
-        req.on('error', (e) => {
-            this.log.error('changeSetting ' + JSON.stringify(e));
+        req.on('error', e => {
+            this.log.error(`changeSetting ${JSON.stringify(e)}`);
             if (e['code'] == 'ECONNRESET') {
                 this.renewToken(true);
             }
@@ -1172,29 +1045,22 @@ class UnifiProtect extends utils.Adapter {
 
     processStateChanges(stateArray, that, callback) {
         if (!stateArray || stateArray.length === 0) {
-            if (typeof callback === 'function') callback();
+            if (typeof callback === 'function') {
+                callback();
+            }
 
             // clear the array
             stateArray = [];
         } else {
             const newState = stateArray.shift();
             that.getState(newState.name, function (err, oldState) {
-                // @ts-ignore
                 if (oldState === null || newState.val != oldState.val) {
-                    that.setState(
-                        newState.name,
-                        { ack: true, val: newState.val },
-                        function () {
-                            setTimeout(
-                                that.processStateChanges,
-                                0,
-                                stateArray,
-                                that,
-                                callback,
-                            );
-                        },
-                    );
-                } else setTimeout(that.processStateChanges, 0, stateArray, that, callback);
+                    that.setState(newState.name, { ack: true, val: newState.val }, function () {
+                        that.setTimeout(that.processStateChanges, 0, stateArray, that, callback);
+                    });
+                } else {
+                    that.setTimeout(that.processStateChanges, 0, stateArray, that, callback);
+                }
             });
         }
     }
@@ -1204,29 +1070,27 @@ class UnifiProtect extends utils.Adapter {
      * only if it hasn't been set to this value before
      */
     createOwnState(name, value, desc, stateArray, statesFilter, onReady) {
-        if (typeof desc === 'undefined') desc = name;
+        if (typeof desc === 'undefined') {
+            desc = name;
+        }
 
-        if (
-            Array.isArray(value) &&
-            typeof value[0] === 'object' &&
-            typeof value[0].id !== 'undefined'
-        ) {
+        if (Array.isArray(value) && typeof value[0] === 'object' && typeof value[0].id !== 'undefined') {
             const channelName = name.split('.').slice(2).join('.');
 
             if (statesFilter) {
-                const channelFilter = statesFilter.filter((x) =>
-                    x.includes(channelName),
-                );
+                const channelFilter = statesFilter.filter(x => x.includes(channelName));
 
                 if (channelFilter.length > 0) {
                     // this.log.debug(`creating channel '${channelName}'`);
-                    if (onReady) this.createOwnChannel(name);
+                    if (onReady) {
+                        this.createOwnChannel(name);
+                    }
 
                     for (let i = 0; i < value.length; i++) {
                         const id = value[i].id;
                         Object.entries(value[i]).forEach(([key, val]) => {
                             stateArray = this.createOwnState(
-                                name + '.' + id + '.' + key,
+                                `${name}.${id}.${key}`,
                                 val,
                                 key,
                                 stateArray,
@@ -1236,10 +1100,11 @@ class UnifiProtect extends utils.Adapter {
                         });
                     }
                     return stateArray;
-                } else {
-                    if (onReady) this.delObject(name, { recursive: true });
-                    return stateArray;
                 }
+                if (onReady) {
+                    this.delObject(name, { recursive: true });
+                }
+                return stateArray;
             }
         }
 
@@ -1248,22 +1113,20 @@ class UnifiProtect extends utils.Adapter {
             const channelNameSplitted = channelName.split('.');
 
             if (!isNaN(channelNameSplitted[1])) {
-                channelName = channelNameSplitted
-                    .filter((f) => isNaN(f))
-                    .join('.');
+                channelName = channelNameSplitted.filter(f => isNaN(f)).join('.');
             }
 
             if (statesFilter) {
-                const channelFilter = statesFilter.filter((x) =>
-                    x.includes(channelName),
-                );
+                const channelFilter = statesFilter.filter(x => x.includes(channelName));
 
                 if (channelFilter.length > 0) {
                     // this.log.debug(`creating channel '${channelName}'`);
-                    if (onReady) this.createOwnChannel(name);
+                    if (onReady) {
+                        this.createOwnChannel(name);
+                    }
                     Object.entries(value).forEach(([key, value]) => {
                         stateArray = this.createOwnState(
-                            name + '.' + key,
+                            `${name}.${key}`,
                             value,
                             key,
                             stateArray,
@@ -1272,10 +1135,11 @@ class UnifiProtect extends utils.Adapter {
                         );
                     });
                     return stateArray;
-                } else {
-                    if (onReady) this.delObject(name, { recursive: true });
-                    return stateArray;
                 }
+                if (onReady) {
+                    this.delObject(name, { recursive: true });
+                }
+                return stateArray;
             }
         }
 
@@ -1285,7 +1149,7 @@ class UnifiProtect extends utils.Adapter {
 
         if (!isNaN(idForFilterSplitted[1]) || !isNaN(idForFilterSplitted[2])) {
             // if we have an array - number on pos 1, e.g. 'channels.0.bitrate' transform to 'channels.bitrate' for statesFilter
-            idForFilter = idForFilterSplitted.filter((f) => isNaN(f)).join('.');
+            idForFilter = idForFilterSplitted.filter(f => isNaN(f)).join('.');
         }
 
         // filter states
@@ -1296,7 +1160,9 @@ class UnifiProtect extends utils.Adapter {
                     name.includes('lastMotionEvent') &&
                     this.config.statesFilter['cameras'].includes(idForFilter))) // lastMotion -> also add to cameras
         ) {
-            if (Array.isArray(value)) value = value.toString();
+            if (Array.isArray(value)) {
+                value = value.toString();
+            }
 
             if (onReady) {
                 let write = false;
@@ -1313,7 +1179,7 @@ class UnifiProtect extends utils.Adapter {
 
                 let common = {
                     name: desc.toString(),
-                    type: typeof value,
+                    type: value === null ? 'mixed' : typeof value,
                     read: true,
                     write: write,
                 };
@@ -1332,7 +1198,7 @@ class UnifiProtect extends utils.Adapter {
                     };
                 }
 
-                // @ts-ignore
+                // @ts-expect-error the type is only known at runtime
                 this.setObjectNotExists(name, {
                     type: 'state',
                     common: common,
@@ -1344,7 +1210,9 @@ class UnifiProtect extends utils.Adapter {
                 stateArray.push({ name: name, val: value });
             }
         } else {
-            if (onReady) this.delObject(name, function () { });
+            if (onReady) {
+                this.delObject(name, () => {});
+            }
         }
 
         return stateArray;
@@ -1354,7 +1222,9 @@ class UnifiProtect extends utils.Adapter {
      * Function to create a channel
      */
     createOwnChannel(name, desc) {
-        if (typeof desc === 'undefined') desc = name;
+        if (typeof desc === 'undefined') {
+            desc = name;
+        }
 
         this.setObjectNotExists(name, {
             type: 'channel',
@@ -1369,7 +1239,9 @@ class UnifiProtect extends utils.Adapter {
      * Function to create a device
      */
     createOwnDevice(name, desc) {
-        if (typeof desc === 'undefined') desc = name;
+        if (typeof desc === 'undefined') {
+            desc = name;
+        }
 
         this.setObjectNotExists(name, {
             type: 'device',
@@ -1384,7 +1256,7 @@ class UnifiProtect extends utils.Adapter {
         await this.setObjectNotExistsAsync(`cameras.${cameraId}.realTimeEvents`, {
             type: 'channel',
             common: {
-                name: 'realTimeEvents'
+                name: 'realTimeEvents',
             },
             native: {},
         });
@@ -1392,7 +1264,7 @@ class UnifiProtect extends utils.Adapter {
         await this.setObjectNotExistsAsync(`cameras.${cameraId}.realTimeEvents.motion`, {
             type: 'channel',
             common: {
-                name: 'motion'
+                name: 'motion',
             },
             native: {},
         });
@@ -1433,7 +1305,7 @@ class UnifiProtect extends utils.Adapter {
         await this.setObjectNotExistsAsync(`cameras.${cameraId}.realTimeEvents.smartDetect`, {
             type: 'channel',
             common: {
-                name: 'smartDetect'
+                name: 'smartDetect',
             },
             native: {},
         });
@@ -1530,89 +1402,140 @@ class UnifiProtect extends utils.Adapter {
     addMotionEvents(motionEvents, onReady) {
         try {
             let stateArray = [];
-            const that = this;
             const debounce = 300;
 
-            motionEvents.forEach(async (motionEvent) => {
-                if (onReady)
-                    that.createOwnChannel(
-                        'motions.' + motionEvent.id,
-                        motionEvent.score,
-                    );
+            motionEvents.forEach(async motionEvent => {
+                if (!this.config.getMotions) {
+                    return;
+                }
+
+                if (onReady) {
+                    this.createOwnChannel(`motions.${motionEvent.id}`, motionEvent.score);
+                }
 
                 Object.entries(motionEvent).forEach(([key, value]) => {
-                    if (that.config.getMotions) {
-                        stateArray = that.createOwnState(
-                            'motions.' + motionEvent.id + '.' + key,
+                    if (this.config.getMotions) {
+                        stateArray = this.createOwnState(
+                            `motions.${motionEvent.id}.${key}`,
                             value,
                             key,
                             stateArray,
-                            that.config.statesFilter['motions'],
+                            this.config.statesFilter['motions'],
                             true,
                         );
                     }
                 });
 
-                const counter = motionEvents.indexOf(motionEvent) + 1;
+                // The images are about 100 KB each, so store them only if the thumbnail is selected in the settings
+                if (this.config.statesFilter['motions'].includes('thumbnail')) {
+                    const counter = motionEvents.indexOf(motionEvent) + 1;
 
-                that.setTimeout(function () {
-                    that.getThumbnailBase64(`motions.${motionEvent.id}.thumbnail_image`, motionEvent.thumbnail, false, function () {
-                        // thumbnail small is only ready when thumbnail is ready
-                        that.getThumbnailBase64(`motions.${motionEvent.id}.thumbnail_image_small`, motionEvent.id, false, undefined);
-                    });
-                }, counter * debounce);
+                    this.setTimeout(() => {
+                        this.getThumbnailBase64(
+                            `motions.${motionEvent.id}.thumbnail_image`,
+                            motionEvent.thumbnail,
+                            false,
+                            () => {
+                                // thumbnail small is only ready when thumbnail is ready
+                                this.getThumbnailBase64(
+                                    `motions.${motionEvent.id}.thumbnail_image_small`,
+                                    motionEvent.id,
+                                    false,
+                                    undefined,
+                                );
+                            },
+                        );
+                    }, counter * debounce);
+                }
 
-                that.addMotionEventsCameraName(`motions.${motionEvent.id}.camera_name`, motionEvent.camera);
-
+                this.addMotionEventsCameraName(`motions.${motionEvent.id}.camera_name`, motionEvent.camera);
             });
             if (motionEvents.length > 0) {
-                Object.entries(motionEvents[motionEvents.length - 1]).forEach(
-                    ([key, value]) => {
-                        stateArray = that.createOwnState(
-                            'motions.lastMotion.' + key,
-                            value,
-                            key,
-                            stateArray,
-                            that.config.statesFilter['motions'],
-                            true,
-                        );
-                    },
-                );
+                Object.entries(motionEvents[motionEvents.length - 1]).forEach(([key, value]) => {
+                    stateArray = this.createOwnState(
+                        `motions.lastMotion.${key}`,
+                        value,
+                        key,
+                        stateArray,
+                        this.config.statesFilter['motions'],
+                        true,
+                    );
+                });
 
-                if (that.config.downloadLastMotionThumb) {
-                    that.getState(`motions.lastMotion.thumbnail_image`, function (err, thumbState) {
+                if (this.config.downloadLastMotionThumb) {
+                    this.getState(`motions.lastMotion.thumbnail_image`, (err, thumbState) => {
                         if (thumbState && thumbState.val && thumbState.lc) {
-                            if (thumbState.lc < motionEvents[motionEvents.length - 1].end || thumbState.lc < motionEvents[motionEvents.length - 1].timestamp || onReady) {
-                                that.getThumbnailBase64(`motions.lastMotion.thumbnail_image`, motionEvents[motionEvents.length - 1].thumbnail, true, function () {
-                                    // thumbnail small is only ready when thumbnail is ready
-                                    that.getThumbnailBase64(`motions.lastMotion.thumbnail_image_small`, motionEvents[motionEvents.length - 1].id, true, undefined);
-                                });
+                            if (
+                                thumbState.lc < motionEvents[motionEvents.length - 1].end ||
+                                thumbState.lc < motionEvents[motionEvents.length - 1].timestamp ||
+                                onReady
+                            ) {
+                                this.getThumbnailBase64(
+                                    `motions.lastMotion.thumbnail_image`,
+                                    motionEvents[motionEvents.length - 1].thumbnail,
+                                    true,
+                                    () => {
+                                        // thumbnail small is only ready when thumbnail is ready
+                                        this.getThumbnailBase64(
+                                            `motions.lastMotion.thumbnail_image_small`,
+                                            motionEvents[motionEvents.length - 1].id,
+                                            true,
+                                            undefined,
+                                        );
+                                    },
+                                );
                             } else {
-                                that.getState(`motions.lastMotion.end`, function (err, endState) {
+                                this.getState(`motions.lastMotion.end`, (err, endState) => {
                                     if (endState && endState.val && endState.lc) {
-                                        if (thumbState.ts < endState.lc || thumbState.ts < motionEvents[motionEvents.length - 1].timestamp) {
-                                            that.getThumbnailBase64(`motions.lastMotion.thumbnail_image`, motionEvents[motionEvents.length - 1].thumbnail, true, function () {
-                                                // thumbnail small is only ready when thumbnail is ready
-                                                that.getThumbnailBase64(`motions.lastMotion.thumbnail_image_small`, motionEvents[motionEvents.length - 1].id, true, undefined);
-                                            });
+                                        if (
+                                            thumbState.ts < endState.lc ||
+                                            thumbState.ts < motionEvents[motionEvents.length - 1].timestamp
+                                        ) {
+                                            this.getThumbnailBase64(
+                                                `motions.lastMotion.thumbnail_image`,
+                                                motionEvents[motionEvents.length - 1].thumbnail,
+                                                true,
+                                                () => {
+                                                    // thumbnail small is only ready when thumbnail is ready
+                                                    this.getThumbnailBase64(
+                                                        `motions.lastMotion.thumbnail_image_small`,
+                                                        motionEvents[motionEvents.length - 1].id,
+                                                        true,
+                                                        undefined,
+                                                    );
+                                                },
+                                            );
                                         }
                                     }
                                 });
                             }
                         } else {
-                            that.getThumbnailBase64(`motions.lastMotion.thumbnail_image`, motionEvents[motionEvents.length - 1].thumbnail, true, function () {
-                                // thumbnail small is only ready when thumbnail is ready
-                                that.getThumbnailBase64(`motions.lastMotion.thumbnail_image_small`, motionEvents[motionEvents.length - 1].id, true, undefined);
-                            });
+                            this.getThumbnailBase64(
+                                `motions.lastMotion.thumbnail_image`,
+                                motionEvents[motionEvents.length - 1].thumbnail,
+                                true,
+                                () => {
+                                    // thumbnail small is only ready when thumbnail is ready
+                                    this.getThumbnailBase64(
+                                        `motions.lastMotion.thumbnail_image_small`,
+                                        motionEvents[motionEvents.length - 1].id,
+                                        true,
+                                        undefined,
+                                    );
+                                },
+                            );
                         }
                     });
                 }
 
-                that.addMotionEventsCameraName('motions.lastMotion.camera_name', motionEvents[motionEvents.length - 1].camera);
+                this.addMotionEventsCameraName(
+                    'motions.lastMotion.camera_name',
+                    motionEvents[motionEvents.length - 1].camera,
+                );
             }
 
-            that.processStateChanges(stateArray, that, () => {
-                that.motionsDone = true;
+            this.processStateChanges(stateArray, this, () => {
+                this.motionsDone = true;
             });
         } catch (error) {
             this.log.error(`[addMotionEvents] error: ${error.message}, stack: ${error.stack}`);
@@ -1620,34 +1543,37 @@ class UnifiProtect extends utils.Adapter {
     }
 
     addMotionEventsCameraName(stateId, cameraId) {
-        const that = this;
-
-        this.getState(`cameras.${cameraId}.name`, function (error, cameraName) {
+        this.getState(`cameras.${cameraId}.name`, (error, cameraName) => {
             if (cameraName && cameraName.val) {
-                that.setObjectNotExists(stateId, {
-                    type: 'state',
-                    common: {
-                        name: 'camera name',
-                        type: 'string',
-                        read: true,
-                        write: false,
-                        role: 'value',
+                this.setObjectNotExists(
+                    stateId,
+                    {
+                        type: 'state',
+                        common: {
+                            name: 'camera name',
+                            type: 'string',
+                            read: true,
+                            write: false,
+                            role: 'value',
+                        },
+                        native: {},
                     },
-                    native: {},
-                },
-                function () {
-                    that.setState(stateId, cameraName, true);
-                }
+                    () => {
+                        this.setState(stateId, cameraName, true);
+                    },
                 );
             }
         });
     }
 
     getThumbnailBase64(stateId, eventId, force, callback) {
+        if (!eventId) {
+            // not every event has a thumbnail
+            return;
+        }
         try {
-            const that = this;
-
-            this.setObjectNotExists(stateId,
+            this.setObjectNotExists(
+                stateId,
                 {
                     type: 'state',
                     common: {
@@ -1658,156 +1584,100 @@ class UnifiProtect extends utils.Adapter {
                         role: 'value',
                     },
                     native: {},
-                }, function () {
-                    that.getState(stateId, function (err, state) {
+                },
+                () => {
+                    this.getState(stateId, (err, state) => {
                         if (force || !state || state === null || (state && (!state.val || state.val === null))) {
-                            that.log.debug(`[getThumbnailBase64] download ${eventId.startsWith('e-') ? 'thumbnail' : 'small thumbnail'} for event '${eventId}' (stateId: '${stateId}')`);
+                            this.log.debug(
+                                `[getThumbnailBase64] download ${eventId.startsWith('e-') ? 'thumbnail' : 'small thumbnail'} for event '${eventId}' (stateId: '${stateId}')`,
+                            );
 
-                            that.getThumbnail(
+                            this.getThumbnail(
                                 eventId,
                                 undefined,
-                                function (base64ImgString) {
+                                base64ImgString => {
                                     const result = base64ImgString;
 
-                                    that.log.silly(`[getThumbnailBase64] ${eventId.startsWith('e-') ? 'thumbnail' : 'small thumbnail'} downloaded for event '${eventId}' (stateId: '${stateId}')`);
-                                    that.setState(stateId, result, true);
+                                    this.log.silly(
+                                        `[getThumbnailBase64] ${eventId.startsWith('e-') ? 'thumbnail' : 'small thumbnail'} downloaded for event '${eventId}' (stateId: '${stateId}')`,
+                                    );
+                                    this.setState(stateId, result, true);
 
-                                    if (callback) callback(result);
+                                    if (callback) {
+                                        callback(result);
+                                    }
                                 },
                                 60,
-                                that.config.downloadLastMotionThumbWidth || 640,
+                                this.config.downloadLastMotionThumbWidth || 640,
                                 false,
-                                true
+                                true,
                             );
                         } else {
-                            that.log.silly(`[getThumbnailBase64] eventId: ${eventId}: ${eventId.startsWith('e-') ? 'thumbnail' : 'small thumbnail'} still downloaded for '${stateId}'`);
+                            this.log.silly(
+                                `[getThumbnailBase64] eventId: ${eventId}: ${eventId.startsWith('e-') ? 'thumbnail' : 'small thumbnail'} still downloaded for '${stateId}'`,
+                            );
                         }
                     });
-                }
+                },
             );
         } catch (error) {
-            this.log.error(`[getThumbnailBase64] stateId: ${stateId}, eventId: ${eventId}, error: ${error.message}, stack: ${error.stack}`);
+            this.log.error(
+                `[getThumbnailBase64] stateId: ${stateId}, eventId: ${eventId}, error: ${error.message}, stack: ${error.stack}`,
+            );
         }
     }
 
     deleteOldMotionEvents(motionEvents) {
-        const that = this;
-        that.getStatesOf('motions', function (err, states) {
-            if (states !== undefined) {
-                states.forEach((state) => {
-                    const found = state._id.match(
-                        /motions\.(?<motionid>[a-z0-9]+)(\.[a-z0-9_]*)*$/i,
-                    );
+        const prefix = `${this.namespace}.motions.`;
+        const currentIds = new Set(motionEvents.map(motionEvent => motionEvent.id));
+        currentIds.add('lastMotion');
 
-                    if (found != null && found.groups !== undefined) {
-                        let isincur = false;
-                        for (let i = 0; i < motionEvents.length; i++) {
-                            if (motionEvents[i].id == found.groups.motionid) {
-                                isincur = true;
-                            }
-                        }
-                        if (!isincur && found.groups.motionid != 'lastMotion') {
-                            that.delForeignObject(state._id, {
-                                recursive: true,
-                            });
-                        }
-                    }
-                });
+        const deleteOld = (err, objects) => {
+            for (const obj of objects || []) {
+                // Event IDs are hex strings on old and UUIDs (with dashes) on current Protect versions
+                if (obj._id.startsWith(prefix) && !currentIds.has(obj._id.slice(prefix.length).split('.')[0])) {
+                    this.delForeignObject(obj._id, { recursive: true });
+                }
             }
-        });
-        that.getChannelsOf('motions', function (err, channels) {
-            if (channels !== undefined) {
-                channels.forEach((channel) => {
-                    const found = channel._id.match(
-                        /motions\.(?<motionid>[a-z0-9]+)(\.[a-z0-9_]*)*$/i,
-                    );
-                    if (found != null && found.groups !== undefined) {
-                        let isincur = false;
-                        for (let i = 0; i < motionEvents.length; i++) {
-                            if (motionEvents[i].id == found.groups.motionid) {
-                                isincur = true;
-                            }
-                        }
-                        if (!isincur && found.groups.motionid != 'lastMotion') {
-                            that.delForeignObject(channel._id, {
-                                recursive: true,
-                            });
-                        }
-                    }
-                });
-            }
-        });
-    }
+        };
 
-    extractCsrfTokenFromCookie(cookie) {
-        if (cookie !== '') {
-            const cookie_bits = cookie.split('=');
-            let jwt = '';
-
-            const typeCookie_bits = typeof cookie_bits[1];
-
-            if (typCookie_bits == undefined) {
-                return false;
-            }
-
-            jwt = cookie_bits[1];
-
-            const jwt_components = jwt.split('.');
-            let jwt_payload = '';
-
-            const typeJwt_components_bits = jwt_components[1]
-            if (typeJwt_components_bits == undefined) {
-                return false;
-            }
-            jwt_payload = jwt_components[1];
-
-            return JSON.parse(Buffer.from(jwt_payload, 'base64').toString())
-                .csrfToken;
-        }
-
-        return false;
+        this.getStatesOf('motions', deleteOld);
+        this.getChannelsOf('motions', deleteOld);
     }
 
     /**
      * Some message was sent to this instance over message box. Used by email, pushover, text2speech, ...
      * Using this method requires "common.message" property to be set to true in io-package.json
+     *
      * @param {ioBroker.Message} obj
      */
     onMessage(obj) {
         if (typeof obj === 'object' && obj.message) {
             const json = JSON.parse(JSON.stringify(obj.message));
-            const that = this;
             if (obj.command === 'getThumbnail') {
-                if (obj.callback)
-                    this.getThumbnail(
-                        json.thumbnail,
-                        json.path,
-                        function (thumb) {
-                            that.sendTo(
-                                obj.from,
-                                obj.command,
-                                thumb,
-                                obj.callback,
-                            );
-                        },
-                    );
-            } else if (obj.command === 'getSnapshot') {
-                if (obj.callback)
-                    this.getSnapshot(json.cameraid, json.path, function (snap) {
-                        that.sendTo(obj.from, obj.command, snap, obj.callback);
+                if (obj.callback) {
+                    this.getThumbnail(json.thumbnail, json.path, thumb => {
+                        this.sendTo(obj.from, obj.command, thumb, obj.callback);
                     });
+                }
+            } else if (obj.command === 'getSnapshot') {
+                if (obj.callback) {
+                    this.getSnapshot(json.cameraid, json.path, snap => {
+                        this.sendTo(obj.from, obj.command, snap, obj.callback);
+                    });
+                }
             }
         }
     }
 }
 
-// @ts-ignore
+// @ts-expect-error parent is deprecated, but used by the compact mode check
 if (module.parent) {
     // Export the constructor in compact mode
     /**
-     * @param {Partial<ioBroker.AdapterOptions>} [options={}]
+     * @param {Partial<ioBroker.AdapterOptions>} [options] - Adapter options
      */
-    module.exports = (options) => new UnifiProtect(options);
+    module.exports = options => new UnifiProtect(options);
 } else {
     // otherwise start the instance directly
     new UnifiProtect();
