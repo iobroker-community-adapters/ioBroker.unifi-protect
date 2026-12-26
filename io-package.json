@@ -1,9 +1,9 @@
 {
   "common": {
     "name": "unifi-protect",
-    "version": "1.0.1",
+    "version": "2.0.0",
     "news": {
-      "NEXT": {
+      "2.0.0": {
         "en": "BREAKING: Adapter requires node.js >= 22.19.0, js-controller >= 6.0.11 and admin >= 7.7.22 now\nOld motion events and their images are deleted again and no longer fill up the states database\nImages of motion events are only stored if the thumbnail is selected in the motions settings\nFixed crashes and stopped polling after errors of the Protect controller\nRealtime events and smart detections are no longer lost",
         "de": "BREAKING: Der Adapter benötigt jetzt node.js >= 22.19.0, js-controller >= 6.0.11 und admin >= 7.7.22\nAlte Bewegungsereignisse und ihre Bilder werden wieder gelöscht und füllen nicht mehr die Datenbank der Zustände\nBilder von Bewegungsereignissen werden nur gespeichert, wenn das Vorschaubild in den Einstellungen der Bewegungen ausgewählt ist\nAbstürze und das Stoppen der Abfrage nach Fehlern des Protect-Controllers behoben\nEchtzeitereignisse und intelligente Erkennungen gehen nicht mehr verloren",
         "ru": "BREAKING: Теперь адаптеру требуются node.js >= 22.19.0, js-controller >= 6.0.11 и admin >= 7.7.22\nСтарые события движения и их изображения снова удаляются и больше не переполняют базу данных состояний\nИзображения событий движения сохраняются, только если в настройках движений выбрана миниатюра\nИсправлены сбои и остановка опроса после ошибок контроллера Protect\nСобытия реального времени и умные обнаружения больше не теряются",
@@ -93,19 +93,6 @@
         "pl": "* Naprawiono travis ci do testów integracyjnych\r\n* faktycznie używam ustawienia ostatniego x ruchu",
         "zh-cn": "* travis ci用于集成测试的问题已修复\r\n*实际使用最后一个x动作设置",
         "uk": "* travis ci для інтеграційних тестів виправлено\r\n* фактично використовувати налаштування останнього руху x"
-      },
-      "0.0.9": {
-        "en": "* lastMotion of camera only updating if neccessary\r\n* first UDM integrations, changing settings NOT working yet",
-        "de": "* lastMotion der Kamera wird nur aktualisiert, wenn dies erforderlich ist\r\n* Erste UDM-Integrationen, Einstellungen ändern funktioniert noch NICHT",
-        "ru": "* lastMotion обновления камеры только при необходимости\r\n* первые UDM интеграции, изменение настроек еще не работает",
-        "pt": "* lastMotion da câmera atualizando apenas se necessário\r\n* primeiras integrações UDM, alterando configurações ainda não funcionando",
-        "nl": "* lastMotion van camera wordt alleen bijgewerkt indien nodig\r\n* eerste UDM-integraties, instellingen wijzigen werkt nog NIET",
-        "fr": "* lastMotion de la caméra uniquement mise à jour si nécessaire\r\n* premières intégrations UDM, la modification des paramètres ne fonctionne pas encore",
-        "it": "* lastMotion della telecamera si aggiorna solo se necessario\r\n* prime integrazioni UDM, la modifica delle impostazioni NON funziona ancora",
-        "es": "* lastMotion de cámara solo se actualiza si es necesario\r\n* primeras integraciones UDM, la configuración cambiante NO funciona todavía",
-        "pl": "* last Ruch kamery aktualizuje się tylko w razie potrzeby\r\n* pierwsze integracje UDM, zmiana ustawień jeszcze nie działa",
-        "zh-cn": "*相机的lastMotion仅在必要时更新\r\n*首次进行UDM集成，更改设置尚不可用",
-        "uk": "* LastMotion камери оновлюється лише за потреби\r\n* перша інтеграція UDM, зміна налаштувань ще НЕ працює"
       }
     },
     "titleLang": {
