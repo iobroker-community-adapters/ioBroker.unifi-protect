@@ -3,6 +3,19 @@
     "name": "unifi-protect",
     "version": "2.1.0",
     "news": {
+      "NEXT": {
+        "en": "The realtime connection uses the configured port now. Before, it always used port 443",
+        "de": "Die Echtzeit-Verbindung nutzt jetzt den eingestellten Port. Bisher wurde immer Port 443 verwendet",
+        "ru": "Соединение в реальном времени теперь использует настроенный порт. Раньше всегда использовался порт 443",
+        "pt": "A conexão em tempo real usa agora a porta configurada. Antes, era sempre usada a porta 443",
+        "nl": "De realtimeverbinding gebruikt nu de ingestelde poort. Voorheen werd altijd poort 443 gebruikt",
+        "fr": "La connexion en temps réel utilise désormais le port configuré. Auparavant, le port 443 était toujours utilisé",
+        "it": "La connessione in tempo reale ora usa la porta configurata. Prima veniva sempre usata la porta 443",
+        "es": "La conexión en tiempo real usa ahora el puerto configurado. Antes se usaba siempre el puerto 443",
+        "pl": "Połączenie w czasie rzeczywistym używa teraz skonfigurowanego portu. Wcześniej zawsze używany był port 443",
+        "uk": "З'єднання в реальному часі тепер використовує налаштований порт. Раніше завжди використовувався порт 443",
+        "zh-cn": "实时连接现在使用所配置的端口。以前始终使用端口 443"
+      },
       "2.1.0": {
         "en": "The configuration dialog was migrated to jsonConfig. All settings are kept\nA hint is shown if the image of the last motion cannot be downloaded, because its state is not selected\nNew instances create the states of the last motion event again",
         "de": "Der Konfigurationsdialog wurde auf jsonConfig umgestellt. Alle Einstellungen bleiben erhalten\nEin Hinweis erscheint, wenn das Bild der letzten Bewegung nicht heruntergeladen werden kann, weil der Datenpunkt nicht ausgewählt ist\nNeue Instanzen legen die Datenpunkte der letzten Bewegung wieder an",
