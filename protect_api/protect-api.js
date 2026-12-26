@@ -1,25 +1,29 @@
 'use strict';
 
 const WebSocket = require('ws');
-const https = require('https');
+const https = require('node:https');
 const settings = require('./settings');
-const fetch = require('node-fetch');
-const AbortController = require('abort-controller').AbortController;
-const util = require('util');
+// node-fetch is an ES module, so the default export is a property here
+const { default: fetch, Headers, FetchError } = require('node-fetch');
+const util = require('node:util');
 
 class ProtectApi {
-
     // Initialize this instance with our login information.
     /**
-	 * @param {ioBroker.AdapterConfig} config
-	 * @param {ioBroker.Logger} log
-	 */
+     * @param {ioBroker.AdapterConfig} config
+     * @param {ioBroker.Logger} log
+     */
     constructor(config, log) {
         this.config = config;
         this.log = log;
+        /** @type {any[] | null | undefined} */
         this.Cameras = null;
+        /** @type {any} Last answer of the bootstrap request */
+        this.bootstrap = null;
+        /** @type {WebSocket | null} */
+        this.updatesWebsocket = null;
         this.loginAge = 0;
-        this.headers = new fetch.Headers();
+        this.headers = new Headers();
         this.apiErrorCount = 0;
         this.apiLastSuccess = 0;
         this.updatesWebsocketConfigured = false;
@@ -28,7 +32,6 @@ class ProtectApi {
     }
 
     async acquireToken() {
-
         //Log it
         this.log.info(`${this.config.protectip}: Start to acquire token.`);
 
@@ -41,10 +44,12 @@ class ProtectApi {
         // UniFi OS has cross-site request forgery protection built into it's web management UI.
         // We use this fact to fingerprint it by connecting directly to the supplied NVR address
         // and see ifing there's a CSRF token waiting for us.
-        const response = await this.fetch('https://' + this.config.protectip, { method: 'GET' });
+        const response = await this.fetch(`https://${this.config.protectip}`, { method: 'GET' });
 
         if (response != null) {
-            this.log.info(`${this.config.protectip}: Response is not null during acquireToken. Get token from headers.`);
+            this.log.info(
+                `${this.config.protectip}: Response is not null during acquireToken. Get token from headers.`,
+            );
             const csrfToken = response.headers.get('X-CSRF-Token');
 
             // We found a token.
@@ -52,8 +57,13 @@ class ProtectApi {
                 this.headers.set('X-CSRF-Token', csrfToken);
 
                 // UniFi OS has support for keepalive. Let's take advantage of that and reduce the workload on controllers.
-                this.httpsAgent = new https.Agent({ keepAlive: true, maxFreeSockets: 5, maxSockets: 10, rejectUnauthorized: false, timeout: 60 * 1000 });
-
+                this.httpsAgent = new https.Agent({
+                    keepAlive: true,
+                    maxFreeSockets: 5,
+                    maxSockets: 10,
+                    rejectUnauthorized: false,
+                    timeout: 60 * 1000,
+                });
             }
             return true;
         }
@@ -62,15 +72,13 @@ class ProtectApi {
         return false;
     }
 
-
-
     async login() {
         const now = Date.now();
 
         // Is it time to renew our credentials?
-        if (now > (this.loginAge + (settings.PROTECT_LOGIN_REFRESH_INTERVAL * 1000))) {
+        if (now > this.loginAge + settings.PROTECT_LOGIN_REFRESH_INTERVAL * 1000) {
             this.loggedIn = false;
-            this.headers = new fetch.Headers();
+            this.headers = new Headers();
             this.headers.set('Content-Type', 'application/json');
         }
 
@@ -87,7 +95,7 @@ class ProtectApi {
         // Log us in.
         const response = await this.fetch(this.authUrl(), {
             body: JSON.stringify({ password: this.config.password, username: this.config.username }),
-            method: 'POST'
+            method: 'POST',
         });
 
         // fetch() returns null on errors (502, timeout, throttling, 401/403) - retry later instead of crashing.
@@ -104,7 +112,6 @@ class ProtectApi {
         const cookie = response.headers.get('Set-Cookie');
 
         if (csrfToken && cookie) {
-
             this.headers.set('Cookie', cookie);
             this.headers.set('X-CSRF-Token', csrfToken);
             return true;
@@ -131,7 +138,9 @@ class ProtectApi {
         }
 
         if (!response.ok) {
-            this.log.error(`${this.config.protectip}: Unable to retrieve NVR configuration information from UniFi Protect. Will retry again later.`);
+            this.log.error(
+                `${this.config.protectip}: Unable to retrieve NVR configuration information from UniFi Protect. Will retry again later.`,
+            );
 
             // Clear out our login credentials and reset for another try.
             this.clearLoginCredentials();
@@ -139,13 +148,16 @@ class ProtectApi {
         }
 
         // Now let's get our NVR configuration information.
+        /** @type {any} */
         let data = null;
 
         try {
             data = await response.json();
-        } catch (error) {
+        } catch {
             data = null;
-            this.log.error(`${this.config.protectip}: Unable to parse response from UniFi Protect. Will retry again later.`);
+            this.log.error(
+                `${this.config.protectip}: Unable to parse response from UniFi Protect. Will retry again later.`,
+            );
             return false;
         }
 
@@ -156,7 +168,9 @@ class ProtectApi {
 
         // No camera information returned.
         if (!data.cameras) {
-            this.log.error(`${this.config.protectip}: Unable to retrieve camera information from UniFi Protect. Will retry again later.`);
+            this.log.error(
+                `${this.config.protectip}: Unable to retrieve camera information from UniFi Protect. Will retry again later.`,
+            );
 
             // Clear out our login credentials and reset for another try.
             this.clearLoginCredentials();
@@ -168,7 +182,9 @@ class ProtectApi {
         this.bootstrap = data;
 
         if (firstRun) {
-            this.log.info(`${this.config.protectip}: Connected to the Protect controller API (address: ${data.nvr.host} mac: ${data.nvr.mac}).`);
+            this.log.info(
+                `${this.config.protectip}: Connected to the Protect controller API (address: ${data.nvr.host} mac: ${data.nvr.mac}).`,
+            );
         }
 
         // Capture the bootstrap if we're debugging.
@@ -182,7 +198,6 @@ class ProtectApi {
     }
 
     async launchUpdatesListener() {
-
         // If we already have a listener, we're already all set.
         if (this.updatesWebsocket) {
             return true;
@@ -206,11 +221,11 @@ class ProtectApi {
         this.log.debug(`Update listener: ${this.updatesUrl()}?${params.toString()}`);
 
         try {
-            const ws = new WebSocket(this.updatesUrl() + '?' + params.toString(), {
+            const ws = new WebSocket(`${this.updatesUrl()}?${params.toString()}`, {
                 headers: {
-                    Cookie: this.headers.get('Cookie')
+                    Cookie: this.headers.get('Cookie') || '',
                 },
-                rejectUnauthorized: false
+                rejectUnauthorized: false,
             });
 
             if (!ws) {
@@ -229,26 +244,34 @@ class ProtectApi {
             this.updatesWebsocket.on('pong', this.heartbeatUpdatesWebsocket.bind(this)); // A pong to our own ping counts as a sign of life.
 
             // Ping the controller ourselves, so the connection is not dropped during quiet periods without any events.
-            if (this.updatesWebsocketPingTimer) clearInterval(this.updatesWebsocketPingTimer);
+            if (this.updatesWebsocketPingTimer) {
+                clearInterval(this.updatesWebsocketPingTimer);
+            }
             this.updatesWebsocketPingTimer = setInterval(() => {
                 if (this.updatesWebsocket === ws && ws.readyState === WebSocket.OPEN) {
-                    try { ws.ping(); } catch (e) { /* ignore, the heartbeat timer will handle it */ }
+                    try {
+                        ws.ping();
+                    } catch {
+                        /* ignore, the heartbeat timer will handle it */
+                    }
                 }
             }, settings.PROTECT_EVENTS_PING_INTERVAL * 1000);
 
             this.updatesWebsocket.on('close', () => {
-
                 // Ignore events of an old websocket, they must not tear down a newer connection.
-                if (this.updatesWebsocket !== ws) return;
-                if (this.updatesWebsocketHeartbeatTimer)
+                if (this.updatesWebsocket !== ws) {
+                    return;
+                }
+                if (this.updatesWebsocketHeartbeatTimer) {
                     clearTimeout(this.updatesWebsocketHeartbeatTimer);
+                }
                 this.disconnect();
-
             });
 
-            this.updatesWebsocket.on('error', (error) => {
-
-                if (this.updatesWebsocket !== ws) return;
+            this.updatesWebsocket.on('error', error => {
+                if (this.updatesWebsocket !== ws) {
+                    return;
+                }
 
                 // If we're closing before fully established it's because we're shutting down the API - ignore it.
                 if (error.message !== 'WebSocket was closed before the connection was established') {
@@ -256,11 +279,12 @@ class ProtectApi {
                 }
 
                 this.disconnect();
-
             });
 
             // Attach the event processing right away, so no events are missed until the next checkTimer() run.
-            if (this.onUpdatesWebsocketCreated) this.onUpdatesWebsocketCreated();
+            if (this.onUpdatesWebsocketCreated) {
+                this.onUpdatesWebsocketCreated();
+            }
 
             this.log.info(`${this.config.protectip}: Connected to the UniFi realtime update events API.`);
         } catch (error) {
@@ -294,7 +318,9 @@ class ProtectApi {
                 }
 
                 // We've discovered a new device.
-                this.log.info(`${this.config.protectip}: Discovered ${newDevice.modelKey}: ${this.getDeviceName(newDevice, newDevice.name, true)}.`);
+                this.log.info(
+                    `${this.config.protectip}: Discovered ${newDevice.modelKey}: ${this.getDeviceName(newDevice, newDevice.name, true)}.`,
+                );
 
                 this.log.silly(util.inspect(newDevice, { colors: true, depth: null, sorted: true }));
             }
@@ -303,7 +329,6 @@ class ProtectApi {
         // Notify the user about any devices that have disappeared.
         if (this.Cameras) {
             for (const existingDevice of this.Cameras) {
-
                 // This device still is visible.
                 if (newDeviceList != null && newDeviceList.some(x => x.mac === existingDevice.mac)) {
                     continue;
@@ -322,7 +347,6 @@ class ProtectApi {
     }
 
     heartbeatUpdatesWebsocket() {
-
         // Clear out our last timer and set a new one.
         if (this.updatesWebsocketHeartbeatTimer) {
             clearTimeout(this.updatesWebsocketHeartbeatTimer);
@@ -330,7 +354,9 @@ class ProtectApi {
 
         // We use terminate() to immediately destroy the connection, instead of close(), which waits for the close timer.
         this.updatesWebsocketHeartbeatTimer = setTimeout(() => {
-            this.log.debug(`${this.config.protectip}: No sign of life from the realtime update events API, reconnecting.`);
+            this.log.debug(
+                `${this.config.protectip}: No sign of life from the realtime update events API, reconnecting.`,
+            );
             this.disconnect();
         }, settings.PROTECT_EVENTS_HEARTBEAT_INTERVAL * 1000);
     }
@@ -350,36 +376,36 @@ class ProtectApi {
         options.signal = controller.signal;
 
         try {
-
             const now = Date.now();
 
             // Throttle this after PROTECT_API_ERROR_LIMIT attempts.
             if (this.apiErrorCount >= settings.PROTECT_API_ERROR_LIMIT) {
-
                 // Let the user know we've got an API problem.
                 if (this.apiErrorCount === settings.PROTECT_API_ERROR_LIMIT) {
-
-                    this.log.info(`${this.config.protectip}: Throttling API calls due to errors with the ${this.apiErrorCount} previous attempts. I'll retry again in ${settings.PROTECT_API_RETRY_INTERVAL / 60} minutes.`);
+                    this.log.info(
+                        `${this.config.protectip}: Throttling API calls due to errors with the ${this.apiErrorCount} previous attempts. I'll retry again in ${settings.PROTECT_API_RETRY_INTERVAL / 60} minutes.`,
+                    );
                     this.apiErrorCount++;
                     this.apiLastSuccess = now;
                     return null;
                 }
 
                 // Throttle our API calls.
-                if ((this.apiLastSuccess + (settings.PROTECT_API_RETRY_INTERVAL * 1000)) > now) {
+                if (this.apiLastSuccess + settings.PROTECT_API_RETRY_INTERVAL * 1000 > now) {
                     return null;
                 }
 
                 // Inform the user that we're out of the penalty box and try again.
-                this.log.info(`${this.config.protectip}: Resuming connectivity to the UniFi Protect API after throttling for ${settings.PROTECT_API_RETRY_INTERVAL / 60} minutes.`);
+                this.log.info(
+                    `${this.config.protectip}: Resuming connectivity to the UniFi Protect API after throttling for ${settings.PROTECT_API_RETRY_INTERVAL / 60} minutes.`,
+                );
                 this.apiErrorCount = 0;
             }
 
             response = await fetch(url, options);
 
             // In case of no response
-            if (response==null)
-            {
+            if (response == null) {
                 this.log.error('Response is empty. Return null.');
                 return null;
             }
@@ -399,7 +425,9 @@ class ProtectApi {
             // Insufficient privileges.
             if (response.status === 403) {
                 this.apiErrorCount++;
-                this.log.error('Insufficient privileges for this user. Please check the roles assigned to this user and ensure it has sufficient privileges.');
+                this.log.error(
+                    'Insufficient privileges for this user. Please check the roles assigned to this user and ensure it has sufficient privileges.',
+                );
                 return null;
             }
 
@@ -413,13 +441,10 @@ class ProtectApi {
             this.apiLastSuccess = Date.now();
             this.apiErrorCount = 0;
             return response;
-
         } catch (error) {
-
             this.apiErrorCount++;
 
-            if (error instanceof fetch.FetchError) {
-
+            if (error instanceof FetchError) {
                 switch (error.code) {
                     case 'ECONNREFUSED':
                         this.log.error(`${this.config.protectip}: Controller API connection refused.`);
@@ -430,7 +455,9 @@ class ProtectApi {
                         break;
 
                     case 'ENOTFOUND':
-                        this.log.error(`${this.config.protectip}: Hostname or IP address not found. Please ensure the address you configured for this UniFi Protect controller is correct.`);
+                        this.log.error(
+                            `${this.config.protectip}: Hostname or IP address not found. Please ensure the address you configured for this UniFi Protect controller is correct.`,
+                        );
                         break;
 
                     default:
@@ -439,20 +466,19 @@ class ProtectApi {
                         }
                 }
             } else {
-                this.log.error(`${this.config.protectip}: Controller API connection terminated because it was taking too long. This error can usually be safely ignored. Error: ${error}`);
+                this.log.error(
+                    `${this.config.protectip}: Controller API connection terminated because it was taking too long. This error can usually be safely ignored. Error: ${error}`,
+                );
             }
 
             return null;
-
         } finally {
-
             // Clear out our response timeout if needed.
             clearTimeout(timeout);
         }
     }
 
     getDeviceName(camera, name = camera.name, cameraInfo = false) {
-
         // Validate our inputs.
         if (!camera) {
             return '';
@@ -460,8 +486,7 @@ class ProtectApi {
 
         // A completely enumerated device will appear as:
         // Camera [Camera Type] (address: IP address, mac: MAC address).
-        return name + ' [' + camera.type + ']' +
-			(cameraInfo ? ' (address: ' + camera.host + ' mac: ' + camera.mac + ')' : '');
+        return `${name} [${camera.type}]${cameraInfo ? ` (address: ${camera.host} mac: ${camera.mac})` : ''}`;
     }
 
     // Utility to generate a nicely formatted NVR and device string.
@@ -469,33 +494,35 @@ class ProtectApi {
         const cameraName = this.getDeviceName(camera);
 
         // Returns: NVR [NVR Type] Camera [Camera Type]
-        return this.config.protectip + (cameraName.length > 0 ? ' ' + cameraName : '');
+        return this.config.protectip + (cameraName.length > 0 ? ` ${cameraName}` : '');
     }
 
     getFullNameById(cameraid) {
         try {
             this.log.debug(`[getFullNameById][CAMERAID: ${cameraid}]`);
-            if (this.Cameras == null) return 'Not initialized properly';
+            if (this.Cameras == null) {
+                return 'Not initialized properly';
+            }
             const camera = this.Cameras.find(x => x.id === cameraid);
             const cameraName = this.getDeviceName(camera);
 
             // Returns: NVR [NVR Type] Camera [Camera Type]
-            return this.config.protectip + (cameraName.length > 0 ? ' ' + cameraName : '');
+            return this.config.protectip + (cameraName.length > 0 ? ` ${cameraName}` : '');
         } catch (error) {
             this.log.error(`[getFullNameById] <${error}>, [CAMERAID: ${cameraid}]`);
         }
     }
 
     bootstrapUrl() {
-        return 'https://' + this.config.protectip + '/proxy/protect/api/bootstrap';
+        return `https://${this.config.protectip}/proxy/protect/api/bootstrap`;
     }
 
     authUrl() {
-        return 'https://' + this.config.protectip + '/api/auth/login';
+        return `https://${this.config.protectip}/api/auth/login`;
     }
 
     updatesUrl() {
-        return 'wss://' + this.config.protectip + '/proxy/protect/ws/updates';
+        return `wss://${this.config.protectip}/proxy/protect/ws/updates`;
     }
 
     clearLoginCredentials() {
@@ -508,13 +535,15 @@ class ProtectApi {
         this.disconnect();
 
         // Initialize the headers we need.
-        this.headers = new fetch.Headers();
+        this.headers = new Headers();
         this.headers.set('Content-Type', 'application/json');
 
         // We want the initial agent to be connection-agnostic, except for certificate validate since Protect uses self-signed certificates.
         // and we want to disable TLS validation, at a minimum. We want to take advantage of the fact that it supports keepalives to reduce
         // workloads, but we deal with that elsewhere in acquireToken.
-        if (this.httpsAgent) this.httpsAgent.destroy();
+        if (this.httpsAgent) {
+            this.httpsAgent.destroy();
+        }
         this.httpsAgent = new https.Agent({ rejectUnauthorized: false });
     }
 
@@ -523,10 +552,16 @@ class ProtectApi {
         const ws = this.updatesWebsocket;
         this.updatesWebsocket = null;
         this.updatesWebsocketConfigured = false;
-        if (this.updatesWebsocketHeartbeatTimer) clearTimeout(this.updatesWebsocketHeartbeatTimer);
-        if (this.updatesWebsocketPingTimer) clearInterval(this.updatesWebsocketPingTimer);
+        if (this.updatesWebsocketHeartbeatTimer) {
+            clearTimeout(this.updatesWebsocketHeartbeatTimer);
+        }
+        if (this.updatesWebsocketPingTimer) {
+            clearInterval(this.updatesWebsocketPingTimer);
+        }
         this.updatesWebsocketPingTimer = null;
-        if (ws) ws.terminate();
+        if (ws) {
+            ws.terminate();
+        }
 
         // Reconnect shortly after an established connection was lost instead of waiting for the next polling cycle.
         // Only if a websocket existed, so an unreachable controller does not cause a reconnect loop.
@@ -534,7 +569,9 @@ class ProtectApi {
             this.reconnectTimer = setTimeout(() => {
                 this.reconnectTimer = null;
                 if (!this.unloading && !this.updatesWebsocket) {
-                    this.refreshDevices().catch((e) => this.log.debug(`${this.config.protectip}: Reconnect failed: ${e}`));
+                    this.refreshDevices().catch(e =>
+                        this.log.debug(`${this.config.protectip}: Reconnect failed: ${e}`),
+                    );
                 }
             }, settings.PROTECT_EVENTS_RECONNECT_DELAY * 1000);
         }
@@ -542,13 +579,14 @@ class ProtectApi {
 
     unload() {
         this.unloading = true;
-        if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+        if (this.reconnectTimer) {
+            clearTimeout(this.reconnectTimer);
+        }
         this.clearLoginCredentials();
         if (this.updatesWebsocketHeartbeatTimer) {
             clearTimeout(this.updatesWebsocketHeartbeatTimer);
         }
     }
-
 }
 
 module.exports = ProtectApi;
