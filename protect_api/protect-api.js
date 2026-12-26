@@ -44,7 +44,7 @@ class ProtectApi {
         // UniFi OS has cross-site request forgery protection built into it's web management UI.
         // We use this fact to fingerprint it by connecting directly to the supplied NVR address
         // and see ifing there's a CSRF token waiting for us.
-        const response = await this.fetch(`https://${this.config.protectip}`, { method: 'GET' });
+        const response = await this.fetch(`https://${this.host()}`, { method: 'GET' });
 
         if (response != null) {
             this.log.info(
@@ -513,16 +513,21 @@ class ProtectApi {
         }
     }
 
+    /** Address of the controller with the configured port. The polling in main.js uses the same port. */
+    host() {
+        return this.config.protectport ? `${this.config.protectip}:${this.config.protectport}` : this.config.protectip;
+    }
+
     bootstrapUrl() {
-        return `https://${this.config.protectip}/proxy/protect/api/bootstrap`;
+        return `https://${this.host()}/proxy/protect/api/bootstrap`;
     }
 
     authUrl() {
-        return `https://${this.config.protectip}/api/auth/login`;
+        return `https://${this.host()}/api/auth/login`;
     }
 
     updatesUrl() {
-        return `wss://${this.config.protectip}/proxy/protect/ws/updates`;
+        return `wss://${this.host()}/proxy/protect/ws/updates`;
     }
 
     clearLoginCredentials() {
