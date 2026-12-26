@@ -1,9 +1,9 @@
 {
   "common": {
     "name": "unifi-protect",
-    "version": "2.1.1",
+    "version": "2.1.2",
     "news": {
-      "NEXT": {
+      "2.1.2": {
         "en": "The motion detection state of the cameras is updated immediately by realtime events. Wrong state types from older versions are corrected",
         "de": "Der Datenpunkt für erkannte Bewegungen der Kameras wird sofort durch Echtzeit-Ereignisse aktualisiert. Falsche Datenpunkt-Typen aus älteren Versionen werden korrigiert",
         "ru": "Состояние обнаружения движения камер сразу обновляется событиями реального времени. Неверные типы состояний из старых версий исправляются",
@@ -93,19 +93,6 @@
         "pl": "aktualizacja\npierwsza implementacja aktualizacji api\nostatnia wersja, ostatnia, lcd. Pamięć i mądrość DetectZone w rzeczywistości\nButton dodał ręcznie dodać\ndane dotyczące każdej kamery są dodawane do rzeczywistego punktu czasowego\nposzukiwania i paznokci dla rzeczywistych wydarzeń (base64 obrazy)\nzdjęcie do listy zdarzeń ruchowych dodano (base64 obrazy)\nmały obraz kciukowy na listę zdarzeń ruchowych i rzeczywistych zdarzeń czasowych dodano (base64 obrazy)\nnazwę kamery dodano do listy wydarzeń",
         "uk": "оновлення залежності\nперша реалізація оновлень в режимі реального часу\nlastMotion, lastRing, lcd Повідомлення та смарт DetectZone в режимі реального часуПодії\nКнопка, щоб взяти ручний знімок додано\nдані про події в режимі реального часу для кожного камери додано\nmake snapshot і thumbnail для реальних подій часу (base64 зображень)\nthumbnail зображення для списку доданих подій руху (base64 зображень)\nневеликий мініатюрний образ для списку подій руху і додано події реального часу (base64 зображень)\nдодано назву камери для списку заходів руху",
         "zh-cn": "a. 依赖性更新\n首次执行实时更新版\n最后的推论,最后一点是: 导 言 实际制度中的障碍\n布托尔特加\n每个中心实时事件数据点增加\n实时事件增加(图64图像)\n举动事件清单的图象(图64图像)\n举动事件清单和实时事件的小声音(图64图像)\n动议名单的摄像"
-      },
-      "0.0.12": {
-        "en": "added smart detections\nfixed some lastMotion stuff\nadded UnifiOs Support for CloudKey",
-        "de": "intelligente Erkennungen hinzugefügt\nEinige lastMotion-Probleme wurden behoben\nUnifiOs-Unterstützung für CloudKey hinzugefügt",
-        "ru": "добавлены умные детекции\nисправлены некоторые вещи lastMotion\nдобавлена поддержка UnifiOs для CloudKey",
-        "pt": "adicionou detecções inteligentes\nconsertou algumas coisas do lastMotion\nadicionado Suporte UnifiOs para CloudKey",
-        "nl": "slimme detecties toegevoegd\nwat lastMotion-dingen opgelost\nUnifiOs-ondersteuning toegevoegd voor CloudKey",
-        "fr": "ajout de détections intelligentes\ncorrigé des trucs lastMotion\nAjout de la prise en charge UnifiOs pour CloudKey",
-        "it": "aggiunto rilevamenti intelligenti\nrisolto alcune cose lastMotion\naggiunto il supporto UnifiOs per CloudKey",
-        "es": "agregadas detecciones inteligentes\narreglado algunas cosas de lastMotion\nSe agregó soporte UnifiOs para CloudKey",
-        "pl": "dodano inteligentne wykrywanie\nnaprawiono kilka rzeczy w lastMotion\ndodano obsługę UnifiOs dla CloudKey",
-        "zh-cn": "增加了智能检测\n修复了一些lastMotion的内容\n增加了对CloudKey的UnifiOs支持",
-        "uk": "додані розумні виявлення\nвиправлено деякі речі lastMotion\nдодано підтримку UnifiOs для CloudKey"
       }
     },
     "titleLang": {

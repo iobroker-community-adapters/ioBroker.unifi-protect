@@ -66,7 +66,7 @@ This adapter would not have been possible without the great work of Peter Baumer
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 2.1.2 (2026-12-26)
 * (GermanBluefox) `isMotionDetected` of the cameras is updated immediately by the realtime events and not only by polling
 * (GermanBluefox) Wrong types of states created by older versions are corrected at the start, so the message "has to be stringified" no longer appears
 
@@ -92,11 +92,6 @@ This adapter would not have been possible without the great work of Peter Baumer
 
 ### 1.0.1 (2024-06-06)
 * (Scrounger) A Problem accessing the 'manual snapshot' folder has been fixed.
-* (mcm1957) Dependencies have been updated
-
-### 1.0.0 (2024-03-28)
-* (mcm1957) BREAKING: Adapter requires node.js 18 and js-controller >= 5 now
-* (mcm1957) Adapter has been moved to iobroker-community-adapters organisation
 * (mcm1957) Dependencies have been updated
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
