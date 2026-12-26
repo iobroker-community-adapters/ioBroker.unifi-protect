@@ -66,6 +66,9 @@ This adapter would not have been possible without the great work of Peter Baumer
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (GermanBluefox) The realtime connection uses the configured port now. Before, it always used port 443
+
 ### 2.1.0 (2026-12-26)
 * (GermanBluefox) The configuration dialog was migrated to jsonConfig. All settings are kept
 * (GermanBluefox) Show a hint if the image of the last motion cannot be downloaded, because its state is not selected
