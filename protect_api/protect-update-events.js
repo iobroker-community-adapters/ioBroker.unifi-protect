@@ -404,7 +404,8 @@ class ProtectUpdateEvents {
     }
 
     async smartDetectZoneEventHandler(cameraId, smartDetectZoneEvent) {
-        if (this.smartDetectZone[cameraId] >= smartDetectZoneEvent.id) {
+        // Event ids are UUIDs on current Protect versions, so only skip exact duplicates.
+        if (this.smartDetectZone[cameraId] === smartDetectZoneEvent.id) {
 
             this.log.debug(`${this.protectApi.getFullNameById(cameraId)}: Skipping duplicate smartDetectZone event.`);
             return;
