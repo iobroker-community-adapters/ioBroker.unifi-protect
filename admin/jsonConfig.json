@@ -1,0 +1,1431 @@
+{
+    "i18n": true,
+    "type": "tabs",
+    "items": {
+        "tabGeneral": {
+            "type": "panel",
+            "label": "General",
+            "items": {
+                "_connection": {
+                    "type": "header",
+                    "text": "Connection",
+                    "size": 3,
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "protectip": {
+                    "type": "text",
+                    "label": "IP address / hostname",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "protectport": {
+                    "type": "number",
+                    "label": "Port",
+                    "min": 1,
+                    "max": 65535,
+                    "help": "443 with UniFi OS (UDM, UNVR, CloudKey Gen2), 7443 without UniFi OS",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "username": {
+                    "type": "text",
+                    "label": "Username",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "password": {
+                    "type": "password",
+                    "label": "Password",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "interval": {
+                    "type": "number",
+                    "label": "Refresh interval",
+                    "min": 1,
+                    "max": 86400,
+                    "unit": "s",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "_motions": {
+                    "type": "header",
+                    "text": "Motions",
+                    "size": 3,
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "getMotions": {
+                    "type": "checkbox",
+                    "label": "Get motions",
+                    "help": "The last motion is always included",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "numMotions": {
+                    "type": "number",
+                    "label": "Number of motions",
+                    "min": 0,
+                    "help": "Per camera",
+                    "hidden": "!data.getMotions",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "secMotions": {
+                    "type": "number",
+                    "label": "Period of motions",
+                    "min": 1,
+                    "unit": "s",
+                    "help": "Only motions of the last seconds are kept",
+                    "hidden": "!data.getMotions",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "_types": {
+                    "type": "header",
+                    "text": "Types of motion",
+                    "size": 5,
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "motionTypes.motion": {
+                    "type": "checkbox",
+                    "label": "Motion",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "motionTypes.smartDetectZone": {
+                    "type": "checkbox",
+                    "label": "Smart detection",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "motionTypes.ring": {
+                    "type": "checkbox",
+                    "label": "Doorbell ring",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "_images": {
+                    "type": "header",
+                    "text": "Images",
+                    "size": 3,
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "downloadLastMotionThumb": {
+                    "type": "checkbox",
+                    "label": "Download image of the last motion",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "downloadLastMotionThumbWidth": {
+                    "type": "number",
+                    "label": "Image width",
+                    "min": 1,
+                    "unit": "px",
+                    "disabled": "!data.downloadLastMotionThumb",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "_thumbnailMissing": {
+                    "type": "staticText",
+                    "text": "No image is downloaded until \"lastMotionEvent.thumbnail\" is selected in the tab \"Cameras\".",
+                    "newLine": true,
+                    "hidden": "!data.downloadLastMotionThumb || (data.statesFilter?.cameras || []).includes('lastMotionEvent.thumbnail')",
+                    "style": {
+                        "color": "#d32f2f"
+                    },
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "takeSnapshotForLastMotion": {
+                    "type": "checkbox",
+                    "label": "Take a snapshot for the last motion",
+                    "newLine": true,
+                    "disabled": "!data.downloadLastMotionThumb",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "takeSnapshotForLastMotionWidth": {
+                    "type": "number",
+                    "label": "Width of the snapshot",
+                    "min": 1,
+                    "unit": "px",
+                    "disabled": "!data.downloadLastMotionThumb || !data.takeSnapshotForLastMotion",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "takeSnapshotForLastMotionDelay": {
+                    "type": "number",
+                    "label": "Delay of the snapshot",
+                    "min": 0,
+                    "unit": "s",
+                    "disabled": "!data.downloadLastMotionThumb || !data.takeSnapshotForLastMotion",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "takeSnapshotManualWidth": {
+                    "type": "number",
+                    "label": "Width of the manual snapshot",
+                    "min": 1,
+                    "unit": "px",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 4,
+                    "xl": 4
+                }
+            }
+        },
+        "tabCameras": {
+            "type": "panel",
+            "label": "Cameras",
+            "items": {
+                "statesFilter.cameras": {
+                    "type": "select",
+                    "multiple": true,
+                    "showAllValues": false,
+                    "label": "States of the cameras",
+                    "help": "Only the selected states are created",
+                    "options": [
+                        {
+                            "label": "General",
+                            "items": [
+                                {
+                                    "label": "apMac",
+                                    "value": "apMac",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "apRssi",
+                                    "value": "apRssi",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "audioBitrate",
+                                    "value": "audioBitrate",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "canAdopt",
+                                    "value": "canAdopt",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "canManage",
+                                    "value": "canManage",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "chimeDuration",
+                                    "value": "chimeDuration",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "connectedSince",
+                                    "value": "connectedSince",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "connectionHost",
+                                    "value": "connectionHost",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "elementInfo",
+                                    "value": "elementInfo",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "firmwareBuild",
+                                    "value": "firmwareBuild",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "firmwareVersion",
+                                    "value": "firmwareVersion",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "hardwareRevision",
+                                    "value": "hardwareRevision",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "hasSpeaker",
+                                    "value": "hasSpeaker",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "hasWifi",
+                                    "value": "hasWifi",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "hdrMode",
+                                    "value": "hdrMode",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "host",
+                                    "value": "host",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "id",
+                                    "value": "id",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "isAdopted",
+                                    "value": "isAdopted",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "isAdopting",
+                                    "value": "isAdopting",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "isAttemptingToConnect",
+                                    "value": "isAttemptingToConnect",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "isConnected",
+                                    "value": "isConnected",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "isDark",
+                                    "value": "isDark",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "isDeleting",
+                                    "value": "isDeleting",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "isHidden",
+                                    "value": "isHidden",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "isManaged",
+                                    "value": "isManaged",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "isMicEnabled",
+                                    "value": "isMicEnabled",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "isMotionDetected",
+                                    "value": "isMotionDetected",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "isProbingForWifi",
+                                    "value": "isProbingForWifi",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "isProvisioned",
+                                    "value": "isProvisioned",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "isRebooting",
+                                    "value": "isRebooting",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "isRecording",
+                                    "value": "isRecording",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "isSshEnabled",
+                                    "value": "isSshEnabled",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "isUpdating",
+                                    "value": "isUpdating",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "lastMotion",
+                                    "value": "lastMotion",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "lastRing",
+                                    "value": "lastRing",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "lastSeen",
+                                    "value": "lastSeen",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "mac",
+                                    "value": "mac",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "micVolume",
+                                    "value": "micVolume",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "modelKey",
+                                    "value": "modelKey",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "name",
+                                    "value": "name",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "phyRate",
+                                    "value": "phyRate",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "platform",
+                                    "value": "platform",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "recordingSchedule",
+                                    "value": "recordingSchedule",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "state",
+                                    "value": "state",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "type",
+                                    "value": "type",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "upSince",
+                                    "value": "upSince",
+                                    "noTranslation": true
+                                }
+                            ]
+                        },
+                        {
+                            "label": "Channels",
+                            "items": [
+                                {
+                                    "label": "channels.bitrate",
+                                    "value": "channels.bitrate",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "channels.enabled",
+                                    "value": "channels.enabled",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "channels.fps",
+                                    "value": "channels.fps",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "channels.fpsValues",
+                                    "value": "channels.fpsValues",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "channels.height",
+                                    "value": "channels.height",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "channels.id",
+                                    "value": "channels.id",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "channels.idrInterval",
+                                    "value": "channels.idrInterval",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "channels.isRtspEnabled",
+                                    "value": "channels.isRtspEnabled",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "channels.maxBitrate",
+                                    "value": "channels.maxBitrate",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "channels.minBitrate",
+                                    "value": "channels.minBitrate",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "channels.minClientAdaptiveBitRate",
+                                    "value": "channels.minClientAdaptiveBitRate",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "channels.minMotionAdaptiveBitRate",
+                                    "value": "channels.minMotionAdaptiveBitRate",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "channels.name",
+                                    "value": "channels.name",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "channels.rtspAlias",
+                                    "value": "channels.rtspAlias",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "channels.videoId",
+                                    "value": "channels.videoId",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "channels.width",
+                                    "value": "channels.width",
+                                    "noTranslation": true
+                                }
+                            ]
+                        },
+                        {
+                            "label": "Feature flags",
+                            "items": [
+                                {
+                                    "label": "featureFlags.canAdjustIrLedLevel",
+                                    "value": "featureFlags.canAdjustIrLedLevel",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "featureFlags.canMagicZoom",
+                                    "value": "featureFlags.canMagicZoom",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "featureFlags.canOpticalZoom",
+                                    "value": "featureFlags.canOpticalZoom",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "featureFlags.canTouchFocus",
+                                    "value": "featureFlags.canTouchFocus",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "featureFlags.hasAccelerometer",
+                                    "value": "featureFlags.hasAccelerometer",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "featureFlags.hasAec",
+                                    "value": "featureFlags.hasAec",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "featureFlags.hasAutoICROnly",
+                                    "value": "featureFlags.hasAutoICROnly",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "featureFlags.hasBattery",
+                                    "value": "featureFlags.hasBattery",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "featureFlags.hasBluetooth",
+                                    "value": "featureFlags.hasBluetooth",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "featureFlags.hasChime",
+                                    "value": "featureFlags.hasChime",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "featureFlags.hasExternalIr",
+                                    "value": "featureFlags.hasExternalIr",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "featureFlags.hasHdr",
+                                    "value": "featureFlags.hasHdr",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "featureFlags.hasIcrSensitivity",
+                                    "value": "featureFlags.hasIcrSensitivity",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "featureFlags.hasLcdScreen",
+                                    "value": "featureFlags.hasLcdScreen",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "featureFlags.hasLdc",
+                                    "value": "featureFlags.hasLdc",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "featureFlags.hasLedIr",
+                                    "value": "featureFlags.hasLedIr",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "featureFlags.hasLedStatus",
+                                    "value": "featureFlags.hasLedStatus",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "featureFlags.hasLineIn",
+                                    "value": "featureFlags.hasLineIn",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "featureFlags.hasMic",
+                                    "value": "featureFlags.hasMic",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "featureFlags.hasMotionZones",
+                                    "value": "featureFlags.hasMotionZones",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "featureFlags.hasNewMotionAlgorithm",
+                                    "value": "featureFlags.hasNewMotionAlgorithm",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "featureFlags.hasPrivacyMask",
+                                    "value": "featureFlags.hasPrivacyMask",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "featureFlags.hasRtc",
+                                    "value": "featureFlags.hasRtc",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "featureFlags.hasSdCard",
+                                    "value": "featureFlags.hasSdCard",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "featureFlags.hasSpeaker",
+                                    "value": "featureFlags.hasSpeaker",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "featureFlags.hasWifi",
+                                    "value": "featureFlags.hasWifi",
+                                    "noTranslation": true
+                                }
+                            ]
+                        },
+                        {
+                            "label": "ISP settings",
+                            "items": [
+                                {
+                                    "label": "ispSettings.aeMode",
+                                    "value": "ispSettings.aeMode",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "ispSettings.brightness",
+                                    "value": "ispSettings.brightness",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "ispSettings.contrast",
+                                    "value": "ispSettings.contrast",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "ispSettings.dZoomCenterX",
+                                    "value": "ispSettings.dZoomCenterX",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "ispSettings.dZoomCenterY",
+                                    "value": "ispSettings.dZoomCenterY",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "ispSettings.dZoomScale",
+                                    "value": "ispSettings.dZoomScale",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "ispSettings.dZoomStreamId",
+                                    "value": "ispSettings.dZoomStreamId",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "ispSettings.denoise",
+                                    "value": "ispSettings.denoise",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "ispSettings.focusMode",
+                                    "value": "ispSettings.focusMode",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "ispSettings.focusPosition",
+                                    "value": "ispSettings.focusPosition",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "ispSettings.hue",
+                                    "value": "ispSettings.hue",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "ispSettings.icrSensitivity",
+                                    "value": "ispSettings.icrSensitivity",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "ispSettings.irLedLevel",
+                                    "value": "ispSettings.irLedLevel",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "ispSettings.irLedMode",
+                                    "value": "ispSettings.irLedMode",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "ispSettings.is3dnrEnabled",
+                                    "value": "ispSettings.is3dnrEnabled",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "ispSettings.isAggressiveAntiFlickerEnabled",
+                                    "value": "ispSettings.isAggressiveAntiFlickerEnabled",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "ispSettings.isAutoRotateEnabled",
+                                    "value": "ispSettings.isAutoRotateEnabled",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "ispSettings.isExternalIrEnabled",
+                                    "value": "ispSettings.isExternalIrEnabled",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "ispSettings.isFlippedHorizontal",
+                                    "value": "ispSettings.isFlippedHorizontal",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "ispSettings.isFlippedVertical",
+                                    "value": "ispSettings.isFlippedVertical",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "ispSettings.isLdcEnabled",
+                                    "value": "ispSettings.isLdcEnabled",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "ispSettings.isPauseMotionEnabled",
+                                    "value": "ispSettings.isPauseMotionEnabled",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "ispSettings.saturation",
+                                    "value": "ispSettings.saturation",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "ispSettings.sharpness",
+                                    "value": "ispSettings.sharpness",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "ispSettings.touchFocusX",
+                                    "value": "ispSettings.touchFocusX",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "ispSettings.touchFocusY",
+                                    "value": "ispSettings.touchFocusY",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "ispSettings.wdr",
+                                    "value": "ispSettings.wdr",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "ispSettings.zoomPosition",
+                                    "value": "ispSettings.zoomPosition",
+                                    "noTranslation": true
+                                }
+                            ]
+                        },
+                        {
+                            "label": "Last motion",
+                            "items": [
+                                {
+                                    "label": "lastMotionEvent.metadata.objectConfidence",
+                                    "value": "lastMotionEvent.metadata.objectConfidence",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "lastMotionEvent.metadata.objectCoords",
+                                    "value": "lastMotionEvent.metadata.objectCoords",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "lastMotionEvent.metadata.objectType",
+                                    "value": "lastMotionEvent.metadata.objectType",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "lastMotionEvent.type",
+                                    "value": "lastMotionEvent.type",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "lastMotionEvent.start",
+                                    "value": "lastMotionEvent.start",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "lastMotionEvent.end",
+                                    "value": "lastMotionEvent.end",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "lastMotionEvent.camera",
+                                    "value": "lastMotionEvent.camera",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "lastMotionEvent.score",
+                                    "value": "lastMotionEvent.score",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "lastMotionEvent.smartDetectEvents",
+                                    "value": "lastMotionEvent.smartDetectEvents",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "lastMotionEvent.smartDetectTypes",
+                                    "value": "lastMotionEvent.smartDetectTypes",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "lastMotionEvent.id",
+                                    "value": "lastMotionEvent.id",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "lastMotionEvent.modelKey",
+                                    "value": "lastMotionEvent.modelKey",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "lastMotionEvent.partition",
+                                    "value": "lastMotionEvent.partition",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "lastMotionEvent.thumbnail",
+                                    "value": "lastMotionEvent.thumbnail",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "lastMotionEvent.heatmap",
+                                    "value": "lastMotionEvent.heatmap",
+                                    "noTranslation": true
+                                }
+                            ]
+                        },
+                        {
+                            "label": "LED settings",
+                            "items": [
+                                {
+                                    "label": "ledSettings.blinkRate",
+                                    "value": "ledSettings.blinkRate",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "ledSettings.isEnabled",
+                                    "value": "ledSettings.isEnabled",
+                                    "noTranslation": true
+                                }
+                            ]
+                        },
+                        {
+                            "label": "Motion zones",
+                            "items": [
+                                {
+                                    "label": "motionZones.color",
+                                    "value": "motionZones.color",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "motionZones.name",
+                                    "value": "motionZones.name",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "motionZones.points",
+                                    "value": "motionZones.points",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "motionZones.sensitivity",
+                                    "value": "motionZones.sensitivity",
+                                    "noTranslation": true
+                                }
+                            ]
+                        },
+                        {
+                            "label": "OSD settings",
+                            "items": [
+                                {
+                                    "label": "osdSettings.isDateEnabled",
+                                    "value": "osdSettings.isDateEnabled",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "osdSettings.isDebugEnabled",
+                                    "value": "osdSettings.isDebugEnabled",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "osdSettings.isLogoEnabled",
+                                    "value": "osdSettings.isLogoEnabled",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "osdSettings.isNameEnabled",
+                                    "value": "osdSettings.isNameEnabled",
+                                    "noTranslation": true
+                                }
+                            ]
+                        },
+                        {
+                            "label": "PIR settings",
+                            "items": [
+                                {
+                                    "label": "pirSettings.pirMotionClipLength",
+                                    "value": "pirSettings.pirMotionClipLength",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "pirSettings.pirSensitivity",
+                                    "value": "pirSettings.pirSensitivity",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "pirSettings.timelapseFrameInterval",
+                                    "value": "pirSettings.timelapseFrameInterval",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "pirSettings.timelapseTransferInterval",
+                                    "value": "pirSettings.timelapseTransferInterval",
+                                    "noTranslation": true
+                                }
+                            ]
+                        },
+                        {
+                            "label": "Recording settings",
+                            "items": [
+                                {
+                                    "label": "recordingSettings.enablePirTimelapse",
+                                    "value": "recordingSettings.enablePirTimelapse",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "recordingSettings.endMotionEventDelay",
+                                    "value": "recordingSettings.endMotionEventDelay",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "recordingSettings.geofencing",
+                                    "value": "recordingSettings.geofencing",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "recordingSettings.minMotionEventTrigger",
+                                    "value": "recordingSettings.minMotionEventTrigger",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "recordingSettings.mode",
+                                    "value": "recordingSettings.mode",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "recordingSettings.postPaddingSecs",
+                                    "value": "recordingSettings.postPaddingSecs",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "recordingSettings.prePaddingSecs",
+                                    "value": "recordingSettings.prePaddingSecs",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "recordingSettings.suppressIlluminationSurge",
+                                    "value": "recordingSettings.suppressIlluminationSurge",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "recordingSettings.useNewMotionAlgorithm",
+                                    "value": "recordingSettings.useNewMotionAlgorithm",
+                                    "noTranslation": true
+                                }
+                            ]
+                        },
+                        {
+                            "label": "Speaker settings",
+                            "items": [
+                                {
+                                    "label": "speakerSettings.areSystemSoundsEnabled",
+                                    "value": "speakerSettings.areSystemSoundsEnabled",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "speakerSettings.isEnabled",
+                                    "value": "speakerSettings.isEnabled",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "speakerSettings.volume",
+                                    "value": "speakerSettings.volume",
+                                    "noTranslation": true
+                                }
+                            ]
+                        },
+                        {
+                            "label": "Statistics",
+                            "items": [
+                                {
+                                    "label": "stats.battery.isCharging",
+                                    "value": "stats.battery.isCharging",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "stats.battery.percentage",
+                                    "value": "stats.battery.percentage",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "stats.battery.sleepState",
+                                    "value": "stats.battery.sleepState",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "stats.storage.rate",
+                                    "value": "stats.storage.rate",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "stats.storage.used",
+                                    "value": "stats.storage.used",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "stats.video.recordingEnd",
+                                    "value": "stats.video.recordingEnd",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "stats.video.recordingEndLQ",
+                                    "value": "stats.video.recordingEndLQ",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "stats.video.recordingStart",
+                                    "value": "stats.video.recordingStart",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "stats.video.recordingStartLQ",
+                                    "value": "stats.video.recordingStartLQ",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "stats.video.timelapseEnd",
+                                    "value": "stats.video.timelapseEnd",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "stats.video.timelapseEndLQ",
+                                    "value": "stats.video.timelapseEndLQ",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "stats.video.timelapseStart",
+                                    "value": "stats.video.timelapseStart",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "stats.video.timelapseStartLQ",
+                                    "value": "stats.video.timelapseStartLQ",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "stats.wifi.channel",
+                                    "value": "stats.wifi.channel",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "stats.wifi.frequency",
+                                    "value": "stats.wifi.frequency",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "stats.wifi.linkSpeedMbps",
+                                    "value": "stats.wifi.linkSpeedMbps",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "stats.wifi.signalQuality",
+                                    "value": "stats.wifi.signalQuality",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "stats.wifi.signalStrength",
+                                    "value": "stats.wifi.signalStrength",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "stats.wifi.stats.wifiQuality",
+                                    "value": "stats.wifi.stats.wifiQuality",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "stats.wifi.stats.wifiStrength",
+                                    "value": "stats.wifi.stats.wifiStrength",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "stats.rxBytes",
+                                    "value": "stats.rxBytes",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "stats.txBytes",
+                                    "value": "stats.txBytes",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "stats.wifiQuality",
+                                    "value": "stats.wifiQuality",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "stats.wifiStrength",
+                                    "value": "stats.wifiStrength",
+                                    "noTranslation": true
+                                }
+                            ]
+                        },
+                        {
+                            "label": "Talkback settings",
+                            "items": [
+                                {
+                                    "label": "talkbackSettings.bindAddr",
+                                    "value": "talkbackSettings.bindAddr",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "talkbackSettings.bindPort",
+                                    "value": "talkbackSettings.bindPort",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "talkbackSettings.bitsPerSample",
+                                    "value": "talkbackSettings.bitsPerSample",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "talkbackSettings.channels",
+                                    "value": "talkbackSettings.channels",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "talkbackSettings.filterAddr",
+                                    "value": "talkbackSettings.filterAddr",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "talkbackSettings.filterPort",
+                                    "value": "talkbackSettings.filterPort",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "talkbackSettings.quality",
+                                    "value": "talkbackSettings.quality",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "talkbackSettings.samplingRate",
+                                    "value": "talkbackSettings.samplingRate",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "talkbackSettings.typeFmt",
+                                    "value": "talkbackSettings.typeFmt",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "talkbackSettings.typeIn",
+                                    "value": "talkbackSettings.typeIn",
+                                    "noTranslation": true
+                                }
+                            ]
+                        },
+                        {
+                            "label": "Wi-Fi connection state",
+                            "items": [
+                                {
+                                    "label": "wifiConnectionState.channel",
+                                    "value": "wifiConnectionState.channel",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "wifiConnectionState.frequency",
+                                    "value": "wifiConnectionState.frequency",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "wifiConnectionState.phyRate",
+                                    "value": "wifiConnectionState.phyRate",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "wifiConnectionState.signalQuality",
+                                    "value": "wifiConnectionState.signalQuality",
+                                    "noTranslation": true
+                                },
+                                {
+                                    "label": "wifiConnectionState.signalStrength",
+                                    "value": "wifiConnectionState.signalStrength",
+                                    "noTranslation": true
+                                }
+                            ]
+                        },
+                        {
+                            "label": "Wired connection state",
+                            "items": [
+                                {
+                                    "label": "wiredConnectionState.phyRate",
+                                    "value": "wiredConnectionState.phyRate",
+                                    "noTranslation": true
+                                }
+                            ]
+                        }
+                    ],
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                }
+            }
+        },
+        "tabMotions": {
+            "type": "panel",
+            "label": "Motions",
+            "items": {
+                "statesFilter.motions": {
+                    "type": "select",
+                    "multiple": true,
+                    "showAllValues": false,
+                    "label": "States of the motions",
+                    "help": "Only the selected states are created",
+                    "options": [
+                        {
+                            "label": "metadata.objectConfidence",
+                            "value": "metadata.objectConfidence",
+                            "noTranslation": true
+                        },
+                        {
+                            "label": "metadata.objectCoords",
+                            "value": "metadata.objectCoords",
+                            "noTranslation": true
+                        },
+                        {
+                            "label": "metadata.objectType",
+                            "value": "metadata.objectType",
+                            "noTranslation": true
+                        },
+                        {
+                            "label": "type",
+                            "value": "type",
+                            "noTranslation": true
+                        },
+                        {
+                            "label": "start",
+                            "value": "start",
+                            "noTranslation": true
+                        },
+                        {
+                            "label": "end",
+                            "value": "end",
+                            "noTranslation": true
+                        },
+                        {
+                            "label": "camera",
+                            "value": "camera",
+                            "noTranslation": true
+                        },
+                        {
+                            "label": "score",
+                            "value": "score",
+                            "noTranslation": true
+                        },
+                        {
+                            "label": "smartDetectEvents",
+                            "value": "smartDetectEvents",
+                            "noTranslation": true
+                        },
+                        {
+                            "label": "smartDetectTypes",
+                            "value": "smartDetectTypes",
+                            "noTranslation": true
+                        },
+                        {
+                            "label": "id",
+                            "value": "id",
+                            "noTranslation": true
+                        },
+                        {
+                            "label": "modelKey",
+                            "value": "modelKey",
+                            "noTranslation": true
+                        },
+                        {
+                            "label": "partition",
+                            "value": "partition",
+                            "noTranslation": true
+                        },
+                        {
+                            "label": "thumbnail",
+                            "value": "thumbnail",
+                            "noTranslation": true
+                        },
+                        {
+                            "label": "heatmap",
+                            "value": "heatmap",
+                            "noTranslation": true
+                        }
+                    ],
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                }
+            }
+        }
+    }
+}
