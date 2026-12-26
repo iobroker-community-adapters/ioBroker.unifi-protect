@@ -1,4 +1,9 @@
 # Older changes
+## 0.0.12 (2021-03-14)
+* added smart detections
+* fixed some lastMotion stuff
+* added UnifiOs Support for CloudKey
+
 ## 0.0.11 (2020-02-27)
 * changed Admin interface a little
 * added description for port

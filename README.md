@@ -66,7 +66,7 @@ This adapter would not have been possible without the great work of Peter Baumer
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 2.1.0 (2026-12-26)
 * (GermanBluefox) The configuration dialog was migrated to jsonConfig. All settings are kept
 * (GermanBluefox) Show a hint if the image of the last motion cannot be downloaded, because its state is not selected
 * (GermanBluefox) New instances create the states of the last motion event again. The default selection used old names
@@ -102,11 +102,6 @@ This adapter would not have been possible without the great work of Peter Baumer
 * (Scrounger) thumbnail image for list of motion events added (base64 images)
 * (Scrounger) small thumbnail image for list of motion events and real time events added (base64 images)
 * (Scrounger) camera name for list of motion events added
-
-### 0.0.12 (2021-03-14)
-* added smart detections
-* fixed some lastMotion stuff
-* added UnifiOs Support for CloudKey
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 

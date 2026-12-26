@@ -1,9 +1,9 @@
 {
   "common": {
     "name": "unifi-protect",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "news": {
-      "NEXT": {
+      "2.1.0": {
         "en": "The configuration dialog was migrated to jsonConfig. All settings are kept\nA hint is shown if the image of the last motion cannot be downloaded, because its state is not selected\nNew instances create the states of the last motion event again",
         "de": "Der Konfigurationsdialog wurde auf jsonConfig umgestellt. Alle Einstellungen bleiben erhalten\nEin Hinweis erscheint, wenn das Bild der letzten Bewegung nicht heruntergeladen werden kann, weil der Datenpunkt nicht ausgewählt ist\nNeue Instanzen legen die Datenpunkte der letzten Bewegung wieder an",
         "ru": "Диалог настроек переведён на jsonConfig. Все настройки сохраняются\nПоказывается подсказка, если изображение последнего движения нельзя загрузить, потому что его состояние не выбрано\nНовые экземпляры снова создают состояния последнего движения",
@@ -93,19 +93,6 @@
         "pl": "* zmieniono nieco interfejs administratora\r\n* dodano opis portu\r\n* naprawiono stany zapisu UDM Pro",
         "zh-cn": "*稍微更改了管理界面\r\n*添加了端口说明\r\n*固定的UDM Pro可写状态",
         "uk": "* трохи змінений інтерфейс адміністратора\r\n* додано опис порту\r\n* Виправлено стани запису UDM Pro"
-      },
-      "0.0.10": {
-        "en": "* travis ci for integration tests fixed\r\n* actually use last x motion setting",
-        "de": "* Travis CI für Integrationstests behoben\r\n* Verwenden Sie tatsächlich die letzte x-Bewegungseinstellung",
-        "ru": "* travis ci для интеграционных тестов исправлен\r\n* на самом деле использовать последнюю настройку движения х",
-        "pt": "* travis ci para testes de integração corrigidos\r\n* use realmente a última configuração de movimento x",
-        "nl": "* travis ci voor integratietests vastgesteld\r\n* gebruik eigenlijk de laatste x beweging instelling",
-        "fr": "* travis ci pour les tests d'intégration corrigé\r\n* utilise réellement le dernier paramètre de mouvement x",
-        "it": "* Travis ci per i test di integrazione corretti\r\n* utilizza effettivamente l'ultima impostazione di movimento x",
-        "es": "* travis ci para pruebas de integración arregladas\r\n* realmente usa la última configuración de movimiento x",
-        "pl": "* Naprawiono travis ci do testów integracyjnych\r\n* faktycznie używam ustawienia ostatniego x ruchu",
-        "zh-cn": "* travis ci用于集成测试的问题已修复\r\n*实际使用最后一个x动作设置",
-        "uk": "* travis ci для інтеграційних тестів виправлено\r\n* фактично використовувати налаштування останнього руху x"
       }
     },
     "titleLang": {
