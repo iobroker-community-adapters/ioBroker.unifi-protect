@@ -66,7 +66,7 @@ This adapter would not have been possible without the great work of Peter Baumer
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 2.1.1 (2026-12-26)
 * (GermanBluefox) The realtime connection uses the configured port now. Before, it always used port 443
 
 ### 2.1.0 (2026-12-26)
@@ -94,17 +94,6 @@ This adapter would not have been possible without the great work of Peter Baumer
 * (mcm1957) BREAKING: Adapter requires node.js 18 and js-controller >= 5 now
 * (mcm1957) Adapter has been moved to iobroker-community-adapters organisation
 * (mcm1957) Dependencies have been updated
-
-### 0.0.13 (2023-01-23)
-* dependencies updates
-* first implementation of realtime updates api
-* lastMotion, lastRing, lcdMessage and smartDetectZone in realTimeEvents
-* (Scrounger) Button to take manual snapshot added
-* (Scrounger) real time events datapoints for every cam added
-* (Scrounger) take snapshot and thumbnail for real time events added (base64 images)
-* (Scrounger) thumbnail image for list of motion events added (base64 images)
-* (Scrounger) small thumbnail image for list of motion events and real time events added (base64 images)
-* (Scrounger) camera name for list of motion events added
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 

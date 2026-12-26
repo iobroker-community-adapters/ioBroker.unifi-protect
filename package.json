@@ -1,6 +1,6 @@
 {
   "name": "iobroker.unifi-protect",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "unifi-protect",
   "author": "Peter Baumert <ioBroker.unifi-protect@outlook.com>",
   "contributors": [
