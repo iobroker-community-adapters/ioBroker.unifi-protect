@@ -79,6 +79,11 @@ class UnifiProtect extends utils.Adapter {
      */
     async onReady() {
         try {
+            await this.fixStateTypes();
+        } catch (error) {
+            this.log.warn(`Cannot correct the types of the states: ${error}`);
+        }
+        try {
             await this.updateData(true);
         } catch (error) {
             this.log.error(`[onReady: <updateData>] ${error}`);
@@ -86,6 +91,19 @@ class UnifiProtect extends utils.Adapter {
         if (this.isUnifiOS) {
             this.api = new ProtectApi(this.config, this.log);
             this.events = new ProtectUpdateEvents(this);
+        }
+    }
+
+    /**
+     * Versions before 2.0.0 created a state with the type "object" if its first value was null, e.g. the end of a
+     * running motion. The adapter never writes objects, so every later value was reported as wrong in the log.
+     */
+    async fixStateTypes() {
+        const objects = await this.getAdapterObjectsAsync();
+        for (const [id, obj] of Object.entries(objects)) {
+            if (obj?.type === 'state' && obj.common?.type === 'object') {
+                await this.extendForeignObjectAsync(id, { common: { type: 'mixed' } });
+            }
         }
     }
 
@@ -1187,7 +1205,7 @@ class UnifiProtect extends utils.Adapter {
                 if (name.match('recordingSettings.mode') != null) {
                     common = {
                         name: desc.toString(),
-                        type: typeof value,
+                        type: value === null ? 'mixed' : typeof value,
                         read: true,
                         write: true,
                         states: {

@@ -299,6 +299,11 @@ class ProtectUpdateEvents {
                     // Grab the right payload type, camera update payloads.
                     const payload = updatePacket.payload;
 
+                    // Both the start and the end of a motion are of interest here
+                    if (typeof payload.isMotionDetected === 'boolean') {
+                        this.updateMotionDetected(updatePacket.action.id, payload.isMotionDetected);
+                    }
+
                     // Now filter out payloads we aren't interested in. We only want motion detection and doorbell rings for now.
                     if (!payload.isMotionDetected && !payload.lastRing && !payload.lcdMessage) {
                         return;
@@ -351,6 +356,14 @@ class ProtectUpdateEvents {
 
         this.protectApi.updatesWebsocketConfigured = true;
         return true;
+    }
+
+    /** Update the polled state immediately, otherwise motions between two polls are missed */
+    updateMotionDetected(cameraId, isMotionDetected) {
+        // The state only exists if it is selected in the settings
+        if (this.config.statesFilter.cameras.includes('isMotionDetected')) {
+            this.protect.setState(`cameras.${cameraId}.isMotionDetected`, isMotionDetected, true);
+        }
     }
 
     async motionEventHandler(cameraId, motionEvent) {

@@ -129,6 +129,22 @@ describe('adapter', () => {
         });
     });
 
+    describe('fixStateTypes', () => {
+        it('corrects only states with the type "object"', async () => {
+            const adapter = createAdapter();
+            const changed = [];
+            adapter.getAdapterObjectsAsync = async () => ({
+                [`${NAMESPACE}.motions.lastMotion.end`]: { type: 'state', common: { type: 'object' } },
+                [`${NAMESPACE}.motions.lastMotion.start`]: { type: 'state', common: { type: 'number' } },
+                [`${NAMESPACE}.realTimeEvents.lastMotion.raw`]: { type: 'state', common: { type: 'json' } },
+                [`${NAMESPACE}.motions.lastMotion`]: { type: 'channel', common: {} },
+            });
+            adapter.extendForeignObjectAsync = async (id, obj) => changed.push([id, obj]);
+            await adapter.fixStateTypes();
+            assert.deepEqual(changed, [[`${NAMESPACE}.motions.lastMotion.end`, { common: { type: 'mixed' } }]]);
+        });
+    });
+
     describe('errors of the controller', () => {
         it('login() rejects on 502 instead of waiting forever', async () => {
             const adapter = createAdapter();
