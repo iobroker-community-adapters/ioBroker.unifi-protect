@@ -239,6 +239,8 @@ class ProtectUpdateEvents {
             },
             native: {},
         });
+        // Process events of every new websocket immediately (the objects exist now).
+        this.protectApi.onUpdatesWebsocketCreated = () => this.configureUpdatesListener();
         this.checkTimer();
     }
 
