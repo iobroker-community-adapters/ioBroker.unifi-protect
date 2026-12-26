@@ -89,7 +89,8 @@ class ProtectApi {
             method: 'POST'
         });
 
-        if (response != null && !response.ok) {
+        // fetch() returns null on errors (502, timeout, throttling, 401/403) - retry later instead of crashing.
+        if (response == null || !response.ok) {
             return false;
         }
 
@@ -122,7 +123,13 @@ class ProtectApi {
 
         const response = await this.fetch(this.bootstrapUrl(), { method: 'GET' });
 
-        if (response != null && !response.ok) {
+        // fetch() returns null on errors (already logged there) - keep the last bootstrap and the realtime connection,
+        // retry with the next refresh (login() renews the session every PROTECT_LOGIN_REFRESH_INTERVAL anyway).
+        if (response == null) {
+            return false;
+        }
+
+        if (!response.ok) {
             this.log.error(`${this.config.protectip}: Unable to retrieve NVR configuration information from UniFi Protect. Will retry again later.`);
 
             // Clear out our login credentials and reset for another try.
@@ -141,8 +148,13 @@ class ProtectApi {
             return false;
         }
 
+        // Nothing usable returned - keep the last bootstrap and retry with the next refresh.
+        if (data == null) {
+            return false;
+        }
+
         // No camera information returned.
-        if (data != null && !data.cameras) {
+        if (!data.cameras) {
             this.log.error(`${this.config.protectip}: Unable to retrieve camera information from UniFi Protect. Will retry again later.`);
 
             // Clear out our login credentials and reset for another try.

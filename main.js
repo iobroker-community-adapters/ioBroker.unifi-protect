@@ -285,7 +285,8 @@ class UnifiProtect extends utils.Adapter {
             }
         }
         if (this.api) {
-            this.api.refreshDevices();
+            // Never let a failed refresh end the adapter (unhandled rejection -> UNCAUGHT_EXCEPTION -> restart loop).
+            this.api.refreshDevices().catch((e) => this.log.warn(`refreshDevices: ${e && e.message}`));
         }
         this.timer = setTimeout(
             () => this.updateData(),
@@ -1737,35 +1738,6 @@ class UnifiProtect extends utils.Adapter {
                 });
             }
         });
-    }
-
-    extractCsrfTokenFromCookie(cookie) {
-        if (cookie !== '') {
-            const cookie_bits = cookie.split('=');
-            let jwt = '';
-
-            const typeCookie_bits = typeof cookie_bits[1];
-
-            if (typCookie_bits == undefined) {
-                return false;
-            }
-
-            jwt = cookie_bits[1];
-
-            const jwt_components = jwt.split('.');
-            let jwt_payload = '';
-
-            const typeJwt_components_bits = jwt_components[1]
-            if (typeJwt_components_bits == undefined) {
-                return false;
-            }
-            jwt_payload = jwt_components[1];
-
-            return JSON.parse(Buffer.from(jwt_payload, 'base64').toString())
-                .csrfToken;
-        }
-
-        return false;
     }
 
     /**
