@@ -199,11 +199,11 @@
         "name",
         "state",
         "lastMotion",
-        "lastMotion.start",
-        "lastMotion.end",
-        "lastMotion.type",
-        "lastMotion.thumbnail",
-        "lastMotion.heatmap"
+        "lastMotionEvent.start",
+        "lastMotionEvent.end",
+        "lastMotionEvent.type",
+        "lastMotionEvent.thumbnail",
+        "lastMotionEvent.heatmap"
       ],
       "motions": [
         "start",

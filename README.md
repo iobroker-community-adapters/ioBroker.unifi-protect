@@ -69,6 +69,7 @@ This adapter would not have been possible without the great work of Peter Baumer
 ### **WORK IN PROGRESS**
 * (GermanBluefox) The configuration dialog was migrated to jsonConfig. All settings are kept
 * (GermanBluefox) Show a hint if the image of the last motion cannot be downloaded, because its state is not selected
+* (GermanBluefox) New instances create the states of the last motion event again. The default selection used old names
 
 ### 2.0.0 (2026-12-26)
 * (copilot, arteck) BREAKING: Adapter requires node.js >= 22.19.0, js-controller >= 6.0.11 and admin >= 7.7.22 now
