@@ -7,7 +7,6 @@
 // The adapter-core module gives you access to the core ioBroker functions
 // you need to create an adapter
 const utils = require('@iobroker/adapter-core');
-const tools = require('./lib/tools');
 const https = require('https');
 const Stream = require('stream').Transform;
 const fs = require('fs');
@@ -16,6 +15,9 @@ const ProtectUpdateEvents = require('./protect_api/protect-update-events');
 
 // UniFi OS sessions expire after 2 hours, renew a bit earlier
 const TOKEN_RENEW_INTERVAL = 100 * 60 * 1000;
+
+// End login requests without any answer, otherwise the polling would wait for them forever
+const LOGIN_TIMEOUT = 30 * 1000;
 
 // Load your modules here, e.g.:
 // const fs = require("fs");
@@ -79,21 +81,6 @@ class UnifiProtect extends utils.Adapter {
      * Is called when databases are connected and adapter received configuration.
      */
     async onReady() {
-        this.getForeignObject('system.config', (err, systemConfig) => {
-            if (
-                this.config.password &&
-                (!this.supportsFeature ||
-                    !this.supportsFeature('ADAPTER_AUTO_DECRYPT_NATIVE'))
-            ) {
-                this.config.password = tools.decrypt(
-                    (systemConfig &&
-                        systemConfig.native &&
-                        systemConfig.native.secret) ||
-                    'Y5JQ6qCfnhysf9NG',
-                    this.config.password,
-                );
-            }
-        });
         try {
             await this.updateData(true);
         } catch (error) {
@@ -266,7 +253,7 @@ class UnifiProtect extends utils.Adapter {
         if (cookie) {
             this.cookies = cookie;
             this.csrfToken = JSON.parse(
-                new Buffer(cookie.split('.')[1], 'base64').toString('ascii'),
+                Buffer.from(cookie.split('.')[1], 'base64').toString('ascii'),
             ).csrfToken;
         }
     }
@@ -303,6 +290,8 @@ class UnifiProtect extends utils.Adapter {
                 rejectUnauthorized: false,
             };
             const req = https.request(options, (res) => {
+                // the body is not needed, but the socket is only released if it was read
+                res.resume();
                 if (res.statusCode === 302 && res.headers['location'] === '/manage') {
                     resolve({
                         isUnifiOS: false,
@@ -324,9 +313,12 @@ class UnifiProtect extends utils.Adapter {
                         });
                     }
                 } else {
-                    this.log.error('failed to detect UniFiOS status');
+                    this.log.error(`failed to detect UniFiOS status: Status Code: ${res.statusCode}`);
+                    reject();
                 }
             });
+
+            req.setTimeout(LOGIN_TIMEOUT, () => req.destroy(new Error('Timeout')));
 
             req.on('error', (e) => {
                 this.log.error('determineEndpointStyle ' + JSON.stringify(e));
@@ -366,6 +358,7 @@ class UnifiProtect extends utils.Adapter {
             };
 
             const req = https.request(options, (res) => {
+                res.resume();
                 if (res.statusCode == 200) {
                     if (this.isUnifiOS) {
                         this.updateCookie(
@@ -378,8 +371,13 @@ class UnifiProtect extends utils.Adapter {
                         'getApiAuthBearerToken: Unifi Protect reported authorization failure',
                     );
                     reject();
+                } else {
+                    this.log.error(`login: Status Code: ${res.statusCode}`);
+                    reject();
                 }
             });
+
+            req.setTimeout(LOGIN_TIMEOUT, () => req.destroy(new Error('Timeout')));
 
             req.on('error', (e) => {
                 this.log.error('login ' + JSON.stringify(e));
@@ -615,6 +613,9 @@ class UnifiProtect extends utils.Adapter {
                     );
                     this.camerasDone = true;
                     this.renewToken(true);
+                } else {
+                    this.camerasDone = true;
+                    this.log.error(`getCameraList: Status Code: ${res.statusCode}`);
                 }
             });
         });
@@ -1314,7 +1315,7 @@ class UnifiProtect extends utils.Adapter {
 
                 let common = {
                     name: desc.toString(),
-                    type: typeof value,
+                    type: value === null ? 'mixed' : typeof value,
                     read: true,
                     write: write,
                 };
@@ -1558,14 +1559,17 @@ class UnifiProtect extends utils.Adapter {
                     }
                 });
 
-                const counter = motionEvents.indexOf(motionEvent) + 1;
+                // The images are about 100 KB each, so store them only if the thumbnail is selected in the settings
+                if (that.config.statesFilter['motions'].includes('thumbnail')) {
+                    const counter = motionEvents.indexOf(motionEvent) + 1;
 
-                that.setTimeout(function () {
-                    that.getThumbnailBase64(`motions.${motionEvent.id}.thumbnail_image`, motionEvent.thumbnail, false, function () {
-                        // thumbnail small is only ready when thumbnail is ready
-                        that.getThumbnailBase64(`motions.${motionEvent.id}.thumbnail_image_small`, motionEvent.id, false, undefined);
-                    });
-                }, counter * debounce);
+                    that.setTimeout(function () {
+                        that.getThumbnailBase64(`motions.${motionEvent.id}.thumbnail_image`, motionEvent.thumbnail, false, function () {
+                            // thumbnail small is only ready when thumbnail is ready
+                            that.getThumbnailBase64(`motions.${motionEvent.id}.thumbnail_image_small`, motionEvent.id, false, undefined);
+                        });
+                    }, counter * debounce);
+                }
 
                 that.addMotionEventsCameraName(`motions.${motionEvent.id}.camera_name`, motionEvent.camera);
 
@@ -1649,6 +1653,10 @@ class UnifiProtect extends utils.Adapter {
     }
 
     getThumbnailBase64(stateId, eventId, force, callback) {
+        if (!eventId) {
+            // not every event has a thumbnail
+            return;
+        }
         try {
             const that = this;
 
@@ -1696,52 +1704,21 @@ class UnifiProtect extends utils.Adapter {
     }
 
     deleteOldMotionEvents(motionEvents) {
-        const that = this;
-        that.getStatesOf('motions', function (err, states) {
-            if (states !== undefined) {
-                states.forEach((state) => {
-                    const found = state._id.match(
-                        /motions\.(?<motionid>[a-z0-9]+)(\.[a-z0-9_]*)*$/i,
-                    );
+        const prefix = `${this.namespace}.motions.`;
+        const currentIds = new Set(motionEvents.map((motionEvent) => motionEvent.id));
+        currentIds.add('lastMotion');
 
-                    if (found != null && found.groups !== undefined) {
-                        let isincur = false;
-                        for (let i = 0; i < motionEvents.length; i++) {
-                            if (motionEvents[i].id == found.groups.motionid) {
-                                isincur = true;
-                            }
-                        }
-                        if (!isincur && found.groups.motionid != 'lastMotion') {
-                            that.delForeignObject(state._id, {
-                                recursive: true,
-                            });
-                        }
-                    }
-                });
+        const deleteOld = (err, objects) => {
+            for (const obj of objects || []) {
+                // Event IDs are hex strings on old and UUIDs (with dashes) on current Protect versions
+                if (obj._id.startsWith(prefix) && !currentIds.has(obj._id.slice(prefix.length).split('.')[0])) {
+                    this.delForeignObject(obj._id, { recursive: true });
+                }
             }
-        });
-        that.getChannelsOf('motions', function (err, channels) {
-            if (channels !== undefined) {
-                channels.forEach((channel) => {
-                    const found = channel._id.match(
-                        /motions\.(?<motionid>[a-z0-9]+)(\.[a-z0-9_]*)*$/i,
-                    );
-                    if (found != null && found.groups !== undefined) {
-                        let isincur = false;
-                        for (let i = 0; i < motionEvents.length; i++) {
-                            if (motionEvents[i].id == found.groups.motionid) {
-                                isincur = true;
-                            }
-                        }
-                        if (!isincur && found.groups.motionid != 'lastMotion') {
-                            that.delForeignObject(channel._id, {
-                                recursive: true,
-                            });
-                        }
-                    }
-                });
-            }
-        });
+        };
+
+        this.getStatesOf('motions', deleteOld);
+        this.getChannelsOf('motions', deleteOld);
     }
 
     /**
