@@ -3,6 +3,19 @@
     "name": "unifi-protect",
     "version": "2.1.1",
     "news": {
+      "NEXT": {
+        "en": "The motion detection state of the cameras is updated immediately by realtime events. Wrong state types from older versions are corrected",
+        "de": "Der Datenpunkt für erkannte Bewegungen der Kameras wird sofort durch Echtzeit-Ereignisse aktualisiert. Falsche Datenpunkt-Typen aus älteren Versionen werden korrigiert",
+        "ru": "Состояние обнаружения движения камер сразу обновляется событиями реального времени. Неверные типы состояний из старых версий исправляются",
+        "pt": "O estado de deteção de movimento das câmaras é atualizado imediatamente por eventos em tempo real. Os tipos de estado errados de versões anteriores são corrigidos",
+        "nl": "De status van de bewegingsdetectie van de camera's wordt direct bijgewerkt door realtime-gebeurtenissen. Verkeerde statustypen uit oudere versies worden gecorrigeerd",
+        "fr": "L'état de détection de mouvement des caméras est mis à jour immédiatement par les événements en temps réel. Les types d'états erronés des anciennes versions sont corrigés",
+        "it": "Lo stato di rilevamento del movimento delle telecamere viene aggiornato subito dagli eventi in tempo reale. I tipi di stato errati delle versioni precedenti vengono corretti",
+        "es": "El estado de detección de movimiento de las cámaras se actualiza de inmediato mediante eventos en tiempo real. Se corrigen los tipos de estado erróneos de versiones anteriores",
+        "pl": "Stan wykrywania ruchu kamer jest natychmiast aktualizowany przez zdarzenia w czasie rzeczywistym. Błędne typy stanów ze starszych wersji są poprawiane",
+        "uk": "Стан виявлення руху камер одразу оновлюється подіями реального часу. Неправильні типи станів зі старіших версій виправляються",
+        "zh-cn": "摄像机的移动侦测状态现在会通过实时事件立即更新。旧版本中错误的状态类型会被更正"
+      },
       "2.1.1": {
         "en": "The realtime connection uses the configured port now. Before, it always used port 443",
         "de": "Die Echtzeit-Verbindung nutzt jetzt den eingestellten Port. Bisher wurde immer Port 443 verwendet",
