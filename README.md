@@ -66,6 +66,10 @@ This adapter would not have been possible without the great work of Peter Baumer
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (GermanBluefox) The configuration dialog was migrated to jsonConfig. All settings are kept
+* (GermanBluefox) Show a hint if the image of the last motion cannot be downloaded, because its state is not selected
+
 ### 2.0.0 (2026-12-26)
 * (copilot, arteck) BREAKING: Adapter requires node.js >= 22.19.0, js-controller >= 6.0.11 and admin >= 7.7.22 now
 * (GermanBluefox) Old motion events are deleted again. Current Protect versions use UUIDs as event IDs, so the events and their images filled up the states database
