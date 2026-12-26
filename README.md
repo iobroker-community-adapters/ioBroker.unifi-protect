@@ -67,6 +67,7 @@ This adapter would not have been possible without the great work of Peter Baumer
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
+- (boergl) Prevent adapter crash and restart loop if the Protect controller returns an error or no response
 - (jkl2e) Renew UniFi OS session proactively to avoid periodic "authorization failure" errors
 - (jkl2e) Fix smart detection events being dropped as duplicates (event ids are UUIDs now)
 - (jkl2e) Fix getFullNameById overwriting camera ids (assignment instead of comparison)

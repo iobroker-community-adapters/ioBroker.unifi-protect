@@ -261,7 +261,8 @@ class ProtectUpdateEvents {
         }
         if (!this.protectApi.updatesWebsocket) {
             this.log.debug('Websocket: Waiting for websocket to be open.');
-            this.protectApi.bootstrapProtect();
+            // Never let a failed bootstrap end the adapter (unhandled rejection), retry with the next update.
+            this.protectApi.bootstrapProtect().catch(e => this.log.warn(`bootstrapProtect: ${e && e.message}`));
             return false;
         }
 
