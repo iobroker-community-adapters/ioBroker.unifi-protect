@@ -1,4 +1,16 @@
 # Older changes
+## 2.0.0 (2026-12-26)
+* (copilot, arteck) BREAKING: Adapter requires node.js >= 22.19.0, js-controller >= 6.0.11 and admin >= 7.7.22 now
+* (GermanBluefox) Old motion events are deleted again. Current Protect versions use UUIDs as event IDs, so the events and their images filled up the states database
+* (GermanBluefox) Images of motion events are only stored if the thumbnail is selected in the motions settings
+* (dg1lxs) Motion event objects are no longer created if "Get Motions" is disabled
+* (GermanBluefox) Polling no longer stops after the controller answered with an error
+* (boergl) Prevent adapter crash and restart loop if the Protect controller returns an error or no response
+* (jkl2e) Renew UniFi OS session proactively to avoid periodic "authorization failure" errors
+* (jkl2e) Keep the realtime events websocket alive with pings and reconnect immediately, so events are no longer lost during quiet periods
+* (jkl2e) Fix smart detection events being dropped as duplicates (event ids are UUIDs now)
+* (jkl2e) Fix wrong camera names in the log messages of realtime events
+
 ## 1.0.1 (2024-06-06)
 * (Scrounger) A Problem accessing the 'manual snapshot' folder has been fixed.
 * (mcm1957) Dependencies have been updated

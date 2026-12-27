@@ -1,9 +1,9 @@
 {
   "common": {
     "name": "unifi-protect",
-    "version": "2.2.0",
+    "version": "2.3.0",
     "news": {
-      "NEXT": {
+      "2.3.0": {
         "en": "The adapter was ported to TypeScript. Objects and settings stay the same\nThe objects and the realtime connection are created as soon as the controller is reachable, and new cameras no longer need a restart\nCamera settings must be changed with ack = false. Settings read from the controller are no longer sent back",
         "de": "Der Adapter wurde auf TypeScript portiert. Objekte und Einstellungen bleiben gleich\nDie Objekte und die Echtzeitverbindung werden angelegt, sobald der Controller erreichbar ist, und neue Kameras benötigen keinen Neustart mehr\nKameraeinstellungen müssen mit ack = false geändert werden. Vom Controller gelesene Einstellungen werden nicht mehr zurückgesendet",
         "ru": "Адаптер переведён на TypeScript. Объекты и настройки остались прежними\nОбъекты и соединение реального времени создаются, как только контроллер становится доступен, а новым камерам больше не нужен перезапуск\nНастройки камер нужно изменять с ack = false. Настройки, прочитанные с контроллера, больше не отправляются обратно",
@@ -93,19 +93,6 @@
         "pl": "Naprawiono problem dostępu do folderu 'handle migawki'.\nZaktualizowano zależności",
         "uk": "Виправлено проблемний доступ до папки 'manual snapshot'.\nЗалежність було оновлено",
         "zh-cn": "访问“ 手动快照” 文件夹的问题已经解决 .\n依赖关系已更新"
-      },
-      "1.0.0": {
-        "en": "BREAKING: Adapter requires node.js 18 and js-controller >= 5 now\nAdapter has been moved to iobroker-community-adapters organisation\nDependencies have been updated",
-        "de": "BREAKING: Adapter benötigt node.js 18 und js-controller >= 5 jetzt\nAdapter wurde zu iobroker-community-adapters Organisation verschoben\nAbhängigkeiten wurden aktualisiert",
-        "ru": "BREAKING: Adapter requires node.js 18 and js-controller >= 5 сейчас\nАдаптер был перемещен в организацию iobroker-community-adapters\nЗависимость обновлена",
-        "pt": "BREAKING: Adapter requer node.js 18 e js-controller >= 5 agora\nAdapter foi movido para iobroker-community-adapters organização\nAs dependências foram atualizadas",
-        "nl": "Breaking: adapter vereist node.js 18 en js-controller Nu 5\nAdapter is verplaatst naar iobroker-community-adapters organisatie\nAfhankelijkheden zijn bijgewerkt",
-        "fr": "L'adaptateur nécessite node.js 18 et js-controller >= 5 maintenant\nAdapter a été transféré à l'organisation iobroker-community-adapters\nLes dépendances ont été actualisées",
-        "it": "BREAKING: Adattatore richiede node.js 18 e js-controller >= 5 ora\nL'adattatore è stato spostato nell'organizzazione degli adattatori della comunità-iobroker\nLe dipendenze sono state aggiornate",
-        "es": "BREAKING: El adaptador requiere node.js 18 y js-controller 5 ahora\nAdaptador ha sido trasladado a la organización de ibroker-community-adapters\nSe han actualizado las dependencias",
-        "pl": "BREAKING: Adapter wymaga node.js 18 i sterownika js- > = 5 teraz\nAdapter został przeniesiony do organizacji adapterów społeczności iobrokerowej\nZaktualizowano zależności",
-        "uk": "BREAKING: Адаптер вимагає вузла.js 18 і js-controller >= 5 тепер\nПереміщено перехід на iobroker-community-adapters\nЗалежність було оновлено",
-        "zh-cn": "适配器需要节点.js 18和js控制器 QQ 现在5号\n适应者被转移到了职业经纪人-社区适应者组织\n依赖关系已更新"
       }
     },
     "titleLang": {
