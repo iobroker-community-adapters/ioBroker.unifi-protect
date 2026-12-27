@@ -125,7 +125,7 @@ export class UnifiProtect extends Adapter {
             if (this.config.protectip !== '127.0.0.1') {
                 await this.client.renewToken(this.client.isTokenExpiring());
                 if (this.cameras.done && this.client.gotToken) {
-                    runInBackground(this, 'getCameraList', this.cameras.update());
+                    runInBackground(this, 'getCameraList', this.updateCameras());
                 }
                 if (this.motions.done && this.client.gotToken) {
                     runInBackground(this, 'getMotionEvents', this.motions.update());
@@ -133,15 +133,20 @@ export class UnifiProtect extends Adapter {
             }
             if (this.api) {
                 runInBackground(this, 'refreshDevices', this.api.refreshDevices());
-            } else if (this.client.isUnifiOS) {
-                // The type of the controller is unknown until it was reachable for the first time
-                runInBackground(this, 'startRealtimeEvents', this.startRealtimeEvents());
             }
         } finally {
             this.pollTimer = this.setTimeout(
                 () => runInBackground(this, 'poll', this.poll()),
                 this.config.interval * 1000,
             );
+        }
+    }
+
+    private async updateCameras(): Promise<void> {
+        await this.cameras.update();
+        // The realtime events are written into the objects of the cameras, so these must exist
+        if (this.client.isUnifiOS && this.cameras.initialized && !this.api) {
+            await this.startRealtimeEvents();
         }
     }
 

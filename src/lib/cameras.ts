@@ -10,6 +10,8 @@ import type { ProtectCamera, ProtectEvent } from './types';
 export class Cameras {
     /** false while the last update is still running */
     done = true;
+    /** true as soon as the objects of the cameras exist */
+    initialized = false;
     /** Cameras whose objects exist. New cameras can appear at any time, and the controller may be offline at the start. */
     private readonly knownCameras = new Set<string>();
     /** Cameras whose objects of the last event exist */
@@ -54,6 +56,7 @@ export class Cameras {
                 }
             }
             await this.states.write(updates);
+            this.initialized = true;
         } finally {
             this.done = true;
         }

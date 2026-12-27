@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import Module from 'node:module';
-import { answerWith, MockAdapter, NAMESPACE, restoreRequests } from '../test/mock-adapter';
+import { answerWith, MockAdapter, NAMESPACE, restoreRequests, settle } from '../test/mock-adapter';
 
 /** The tested private methods */
 interface TestedAdapter extends MockAdapter {
@@ -67,9 +67,11 @@ describe('adapter', () => {
         };
         answerWith(502);
         await adapter.poll();
+        await settle();
         assert.equal(started, 0);
-        answerWith(200);
+        answerWith(200, {}, '[]');
         await adapter.poll();
+        await settle();
         assert.equal(started, 1);
     });
 
