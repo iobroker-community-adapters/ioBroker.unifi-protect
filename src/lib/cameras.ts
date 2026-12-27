@@ -10,6 +10,12 @@ import type { ProtectCamera, ProtectEvent } from './types';
 export class Cameras {
     /** false while the last update is still running */
     done = true;
+    /** true as soon as the objects of the cameras exist */
+    initialized = false;
+    /** Cameras whose objects exist. New cameras can appear at any time, and the controller may be offline at the start. */
+    private readonly knownCameras = new Set<string>();
+    /** Cameras whose objects of the last event exist */
+    private readonly knownLastEvents = new Set<string>();
 
     constructor(
         private readonly adapter: ioBroker.Adapter,
@@ -19,7 +25,7 @@ export class Cameras {
     ) {}
 
     /** Read all cameras from the controller */
-    async update(isFirstRun: boolean): Promise<void> {
+    async update(): Promise<void> {
         const filter = this.adapter.config.statesFilter.cameras;
         try {
             const cameras = await this.client.requestList<ProtectCamera>('getCameraList', 'getCameraList: ', {
@@ -36,18 +42,21 @@ export class Cameras {
             const updates: StateUpdate[] = [];
             for (const camera of cameras) {
                 const id = `cameras.${camera.id}`;
+                const isNew = !this.knownCameras.has(camera.id);
                 this.states.createChannel(id, camera.name);
                 for (const [key, value] of Object.entries(camera)) {
-                    this.states.collect(`${id}.${key}`, value, key, updates, filter, isFirstRun);
+                    this.states.collect(`${id}.${key}`, value, key, updates, filter, isNew);
                 }
                 if (filter.some(state => state.includes('lastMotionEvent'))) {
-                    runInBackground(this.adapter, 'updateLastEvent', this.updateLastEvent(camera, isFirstRun));
+                    runInBackground(this.adapter, 'updateLastEvent', this.updateLastEvent(camera));
                 }
-                if (isFirstRun) {
+                if (isNew) {
                     this.createObjects(id, camera.id);
+                    this.knownCameras.add(camera.id);
                 }
             }
             await this.states.write(updates);
+            this.initialized = true;
         } finally {
             this.done = true;
         }
@@ -73,13 +82,14 @@ export class Cameras {
         });
         if (response?.status === 200) {
             this.adapter.log.debug(`Camera setting ${group ?? cameraId}.${setting} set to ${val}`);
+            await this.adapter.setForeignStateAsync(id, val, true);
         } else if (response) {
             this.adapter.log.error(`Status Code: ${response.status}`);
         }
     }
 
     /** The last event of a camera, independent of the history under "motions" */
-    private async updateLastEvent(camera: ProtectCamera, isFirstRun: boolean): Promise<void> {
+    private async updateLastEvent(camera: ProtectCamera): Promise<void> {
         const { config } = this.adapter;
         const start = camera.lastMotion - 10 * 1000;
         const end = camera.lastMotion + 10 * 1000;
@@ -91,10 +101,12 @@ export class Cameras {
         });
         if (events?.length) {
             const updates: StateUpdate[] = [];
+            const isNew = !this.knownLastEvents.has(camera.id);
             for (const [key, value] of Object.entries(events[0])) {
                 const id = `cameras.${camera.id}.lastMotionEvent.${key}`;
-                this.states.collect(id, value, key, updates, config.statesFilter.cameras, isFirstRun);
+                this.states.collect(id, value, key, updates, config.statesFilter.cameras, isNew);
             }
+            this.knownLastEvents.add(camera.id);
             await this.states.write(updates);
         }
     }

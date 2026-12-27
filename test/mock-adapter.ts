@@ -25,6 +25,7 @@ export class MockAdapter {
     files: [string, string, string][] = [];
     /** Storages without any space left */
     brokenStorages: string[] = [];
+    foreignStates: [string, unknown, boolean][] = [];
     deleted: string[] = [];
     errors: string[] = [];
     timers = 0;
@@ -76,6 +77,10 @@ export class MockAdapter {
     setStateAsync(id: string, state: unknown): Promise<void> {
         const isObject = typeof state === 'object' && state !== null && 'val' in state;
         this.states.set(id, isObject ? state.val : state);
+        return Promise.resolve();
+    }
+    setForeignStateAsync(id: string, val: unknown, ack: boolean): Promise<void> {
+        this.foreignStates.push([id, val, ack]);
         return Promise.resolve();
     }
     getStateAsync(id: string): Promise<{ val: unknown } | null> {

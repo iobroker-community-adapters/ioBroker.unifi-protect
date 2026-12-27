@@ -75,6 +75,9 @@ This adapter would not have been possible without the great work of Peter Baumer
 -->
 ### **WORK IN PROGRESS**
 * (GermanBluefox) The adapter was ported to TypeScript and split into modules. Objects, states and settings stay the same
+* (GermanBluefox) If the controller is not reachable at the start of the adapter, the objects and the realtime connection are created as soon as it is reachable
+* (GermanBluefox) The objects of new cameras are created without a restart of the adapter
+* (GermanBluefox) Settings of the cameras that were read from the controller are no longer sent back to it. Changed settings must be written with `ack = false` and are acknowledged when the controller has accepted them
 
 ### 2.2.0 (2026-12-27)
 * (GermanBluefox) The images are stored in the instance's own storage, so vis is not required anymore. If vis is installed, they are still stored in `vis.0` too, and the URLs stay the same
