@@ -3,6 +3,19 @@
     "name": "unifi-protect",
     "version": "2.1.2",
     "news": {
+      "NEXT": {
+        "en": "The images are stored in the instance's own storage, so vis is no longer required. If vis is installed, they are still stored in vis.0 too",
+        "de": "Die Bilder werden im eigenen Speicherbereich der Instanz abgelegt, vis ist dafür nicht mehr nötig. Ist vis installiert, werden sie weiterhin zusätzlich in vis.0 gespeichert",
+        "ru": "Изображения сохраняются в собственном хранилище экземпляра, vis для этого больше не нужен. Если vis установлен, они по-прежнему сохраняются и в vis.0",
+        "pt": "As imagens são guardadas no armazenamento próprio da instância, pelo que o vis já não é necessário. Se o vis estiver instalado, continuam a ser guardadas também em vis.0",
+        "nl": "De afbeeldingen worden opgeslagen in de eigen opslag van de instantie, vis is daarvoor niet meer nodig. Als vis is geïnstalleerd, worden ze ook nog steeds in vis.0 opgeslagen",
+        "fr": "Les images sont enregistrées dans le stockage propre à l'instance, vis n'est donc plus nécessaire. Si vis est installé, elles sont toujours enregistrées aussi dans vis.0",
+        "it": "Le immagini vengono salvate nell'archivio proprio dell'istanza, quindi vis non è più necessario. Se vis è installato, vengono ancora salvate anche in vis.0",
+        "es": "Las imágenes se guardan en el almacenamiento propio de la instancia, por lo que vis ya no es necesario. Si vis está instalado, se siguen guardando también en vis.0",
+        "pl": "Obrazy są zapisywane we własnym magazynie instancji, więc vis nie jest już wymagany. Jeśli vis jest zainstalowany, nadal są zapisywane także w vis.0",
+        "uk": "Зображення зберігаються у власному сховищі екземпляра, тому vis більше не потрібен. Якщо vis встановлено, вони й надалі зберігаються також у vis.0",
+        "zh-cn": "图像现在保存在实例自己的存储中，因此不再需要 vis。如果已安装 vis，图像仍会同时保存到 vis.0"
+      },
       "2.1.2": {
         "en": "The motion detection state of the cameras is updated immediately by realtime events. Wrong state types from older versions are corrected",
         "de": "Der Datenpunkt für erkannte Bewegungen der Kameras wird sofort durch Echtzeit-Ereignisse aktualisiert. Falsche Datenpunkt-Typen aus älteren Versionen werden korrigiert",
