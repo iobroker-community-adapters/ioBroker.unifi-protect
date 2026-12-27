@@ -20,6 +20,13 @@ Standard Ports if not changed by yourself:
  - UDM Pro: 443
 
 
+## Stored images
+The images of the last motion and the manual snapshots are stored in the storage of the instance. You find them in the tab "Files" of the admin and, with the web adapter, under `/unifi-protect.0/...`. They are not part of the ioBroker backup.
+
+If vis (not vis-2) is installed, the adapter additionally stores the images in `vis.0` under `/vis.0/unifi-protect/...`, so existing views and scripts continue to work.
+
+The states `lastMotionEvent.thumbnailUrl`, `lastMotionEvent.snapshotUrl` and `manualSnapshotUrl` of a camera contain the matching URL. Manual snapshots are never deleted automatically.
+
 ## Examples for getThumbnail and getSnapshot
 
 ```
@@ -66,6 +73,9 @@ This adapter would not have been possible without the great work of Peter Baumer
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (GermanBluefox) The images are stored in the instance's own storage, so vis is not required anymore. If vis is installed, they are still stored in `vis.0` too, and the URLs stay the same
+
 ### 2.1.2 (2026-12-26)
 * (GermanBluefox) `isMotionDetected` of the cameras is updated immediately by the realtime events and not only by polling
 * (GermanBluefox) Wrong types of states created by older versions are corrected at the start, so the message "has to be stringified" no longer appears

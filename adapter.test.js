@@ -145,6 +145,52 @@ describe('adapter', () => {
         });
     });
 
+    describe('storing images', () => {
+        const write = async (hasVis, fails) => {
+            const adapter = createAdapter();
+            const files = [];
+            adapter.isUnifiOS = true;
+            adapter.hasVis = hasVis;
+            adapter.writeFileAsync = async (id, path, data) => {
+                if (fails?.includes(id)) {
+                    throw new Error('disk full');
+                }
+                files.push([id, path, data.toString()]);
+            };
+            answerWith(200, {}, 'jpeg');
+            const result = await new Promise(resolve =>
+                adapter.getSnapshot('cam1', '/lastMotion/cam1.jpg', resolve, 640, true),
+            );
+            return { adapter, files, result };
+        };
+
+        it('uses only the own storage without vis', async () => {
+            const { adapter, files, result } = await write(false);
+            assert.deepEqual(files, [[NAMESPACE, '/lastMotion/cam1.jpg', 'jpeg']]);
+            assert.equal(adapter.getImageUrl(result), `/${NAMESPACE}/lastMotion/cam1.jpg`);
+        });
+
+        it('additionally uses vis.0 with the same URL as before if vis is installed', async () => {
+            const { adapter, files, result } = await write(true);
+            assert.deepEqual(files, [
+                [NAMESPACE, '/lastMotion/cam1.jpg', 'jpeg'],
+                ['vis.0', '/unifi-protect/lastMotion/cam1.jpg', 'jpeg'],
+            ]);
+            assert.equal(adapter.getImageUrl(result), '/vis.0/unifi-protect/lastMotion/cam1.jpg');
+        });
+
+        it('still stores the image in vis.0 if the own storage fails', async () => {
+            const { files, result } = await write(true, [NAMESPACE]);
+            assert.deepEqual(files, [['vis.0', '/unifi-protect/lastMotion/cam1.jpg', 'jpeg']]);
+            assert.equal(result, '/lastMotion/cam1.jpg');
+        });
+
+        it('returns no path if there is no image under the URL', async () => {
+            assert.equal((await write(false, [NAMESPACE])).result, null);
+            assert.equal((await write(true, ['vis.0'])).result, null);
+        });
+    });
+
     describe('errors of the controller', () => {
         it('login() rejects on 502 instead of waiting forever', async () => {
             const adapter = createAdapter();
