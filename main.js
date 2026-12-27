@@ -49,6 +49,8 @@ class UnifiProtect extends utils.Adapter {
             'recordingSettings.mode',
         ];
 
+        // true if the images must be stored in vis.0 too
+        this.hasVis = false;
         this.cameraSubscribleStates = ['lastMotionEvent.thumbnail'];
 
         this.paths = {
@@ -82,6 +84,12 @@ class UnifiProtect extends utils.Adapter {
             await this.fixStateTypes();
         } catch (error) {
             this.log.warn(`Cannot correct the types of the states: ${error}`);
+        }
+        try {
+            const vis = await this.getForeignObjectAsync('vis.0');
+            this.hasVis = vis?.type === 'meta';
+        } catch (error) {
+            this.log.warn(`Cannot check if vis is installed: ${error}`);
         }
         try {
             await this.updateData(true);
@@ -186,7 +194,7 @@ class UnifiProtect extends utils.Adapter {
                         () => {
                             this.getSnapshot(
                                 camId,
-                                `/unifi-protect/lastMotion/${camId}_snapshot.jpg`,
+                                `/lastMotion/${camId}_snapshot.jpg`,
                                 () => {},
                                 this.config.takeSnapshotForLastMotionWidth || 640,
                                 true,
@@ -199,7 +207,7 @@ class UnifiProtect extends utils.Adapter {
                 this.log.debug(`update lastMotion thumbnail for cam ${camId}`);
                 this.getThumbnail(
                     state.val,
-                    `/unifi-protect/lastMotion/${camId}.jpg`,
+                    `/lastMotion/${camId}.jpg`,
                     () => {},
                     30,
                     this.config.downloadLastMotionThumbWidth || 640,
@@ -216,16 +224,18 @@ class UnifiProtect extends utils.Adapter {
                 if (id.includes(`${this.namespace}.cameras.`) && id.includes(`.manualSnapshot`)) {
                     const camId = id.replace(`${this.namespace}.cameras.`, '').replace('.manualSnapshot', '');
 
-                    const snapshotUrl = `/unifi-protect/manual/${camId}/${new Date().getTime().toString()}.jpg`;
+                    const snapshotPath = `/manual/${camId}/${new Date().getTime().toString()}.jpg`;
                     this.getSnapshot(
                         camId,
-                        snapshotUrl,
-                        () => {
-                            this.setStateAsync(
-                                id.replace(`.manualSnapshot`, `.manualSnapshotUrl`),
-                                `/vis.0${snapshotUrl}`,
-                                true,
-                            );
+                        snapshotPath,
+                        path => {
+                            if (path) {
+                                this.setStateAsync(
+                                    id.replace(`.manualSnapshot`, `.manualSnapshotUrl`),
+                                    this.getImageUrl(path),
+                                    true,
+                                );
+                            }
                         },
                         this.config.takeSnapshotManualWidth || 640,
                         true,
@@ -508,7 +518,7 @@ class UnifiProtect extends utils.Adapter {
                                     () => {
                                         this.setState(
                                             thumbnailUrlId,
-                                            `/vis.0/unifi-protect/lastMotion/${camera.id}.jpg`,
+                                            this.getImageUrl(`/lastMotion/${camera.id}.jpg`),
                                             true,
                                         );
                                     },
@@ -535,7 +545,7 @@ class UnifiProtect extends utils.Adapter {
                                     () => {
                                         this.setState(
                                             snapshotUrl,
-                                            `/vis.0/unifi-protect/lastMotion/${camera.id}_snapshot.jpg`,
+                                            this.getImageUrl(`/lastMotion/${camera.id}_snapshot.jpg`),
                                             true,
                                         );
                                     },
@@ -560,7 +570,7 @@ class UnifiProtect extends utils.Adapter {
                                         role: 'button',
                                         read: false,
                                         write: true,
-                                        desc: 'Take a snapshot and store it in /vis.0/unifi-protect/',
+                                        desc: 'Take a snapshot, its URL is written to manualSnapshotUrl',
                                     },
                                     native: {},
                                 },
@@ -783,6 +793,40 @@ class UnifiProtect extends utils.Adapter {
         req.end();
     }
 
+    /**
+     * Get the URL of a stored image. Existing vis views and scripts rely on the URL in vis.0, so it stays the same
+     * if vis is installed.
+     *
+     * @param {string} path path of the image in the storage of this instance, starts with "/"
+     */
+    getImageUrl(path) {
+        return this.hasVis ? `/vis.0/unifi-protect${path}` : `/${this.namespace}${path}`;
+    }
+
+    /**
+     * Store an image in the storage of this instance and additionally in vis.0 if vis is installed
+     *
+     * @param {string} path path of the image in the storage of this instance, starts with "/"
+     * @param {Buffer} data content of the image
+     * @returns {Promise<string | null>} the path or null if there is no image under the URL of this path
+     */
+    async storeImage(path, data) {
+        // The js-controller itself logs an error if it cannot write the file
+        const write = (id, file) =>
+            this.writeFileAsync(id, file, data).then(
+                () => true,
+                () => false,
+            );
+        let stored = await write(this.namespace, path);
+        if (this.hasVis) {
+            stored = await write('vis.0', `/unifi-protect${path}`);
+        }
+        if (stored) {
+            this.log.debug(`[storeImage] image stored successfully -> ${this.getImageUrl(path)}`);
+        }
+        return stored ? path : null;
+    }
+
     async getThumbnail(thumb, path, callback, retries = 5, width = 640, visCompatible = false, base64 = false) {
         const height = width / 1.8;
         const options = {
@@ -820,10 +864,7 @@ class UnifiProtect extends utils.Adapter {
             res.on('end', () => {
                 if (res.statusCode == 200) {
                     if (visCompatible) {
-                        this.writeFile('vis.0', path, data.read(), () => {
-                            this.log.debug(`[getThumbnail] thumb stored successfully -> /vis.0${path}`);
-                            callback(path);
-                        });
+                        this.storeImage(path, data.read()).then(callback);
                     } else {
                         if (base64) {
                             const jpgDataUrlPrefix = `data:${res.headers['content-type']};base64,`;
@@ -916,10 +957,7 @@ class UnifiProtect extends utils.Adapter {
             res.on('end', () => {
                 if (res.statusCode == 200) {
                     if (visCompatible) {
-                        this.writeFile('vis.0', path, data.read(), () => {
-                            this.log.debug(`[getSnapshot] thumb stored successfully -> /vis.0${path}`);
-                            callback(path);
-                        });
+                        this.storeImage(path, data.read()).then(callback);
                     } else {
                         if (base64) {
                             const jpgDataUrlPrefix = 'data:image/png;base64,';
@@ -969,10 +1007,7 @@ class UnifiProtect extends utils.Adapter {
             res.on('end', () => {
                 if (res.statusCode == 200) {
                     if (visCompatible) {
-                        this.writeFile('vis.0', path, data.read(), () => {
-                            this.log.debug(`[getSnapshotFromCam] thumb stored successfully -> /vis.0${path}`);
-                            callback(path);
-                        });
+                        this.storeImage(path, data.read()).then(callback);
                     } else {
                         fs.writeFileSync(path, data.read());
                         this.log.debug(`[getSnapshotFromCam] thumb stored successfully -> ${path}`);

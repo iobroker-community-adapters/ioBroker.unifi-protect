@@ -221,5 +221,15 @@
     "takeSnapshotManualWidth": 640
   },
   "objects": [],
-  "instanceObjects": []
+  "instanceObjects": [
+    {
+      "_id": "",
+      "type": "meta",
+      "common": {
+        "name": "Images of the cameras",
+        "type": "meta.folder"
+      },
+      "native": {}
+    }
+  ]
 }
