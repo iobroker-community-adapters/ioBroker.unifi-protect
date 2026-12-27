@@ -73,6 +73,9 @@ This adapter would not have been possible without the great work of Peter Baumer
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (GermanBluefox) The adapter was ported to TypeScript and split into modules. Objects, states and settings stay the same
+
 ### 2.2.0 (2026-12-27)
 * (GermanBluefox) The images are stored in the instance's own storage, so vis is not required anymore. If vis is installed, they are still stored in `vis.0` too, and the URLs stay the same
 
@@ -103,7 +106,7 @@ This adapter would not have been possible without the great work of Peter Baumer
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 
 ## Code Usage
-The code in [protect_api](./protect_api) is mostly copied from [hjdhjd's homebridge-unifi-protect](https://github.com/hjdhjd/homebridge-unifi-protect).
+The code in [protect_api](./src/protect_api) is mostly copied from [hjdhjd's homebridge-unifi-protect](https://github.com/hjdhjd/homebridge-unifi-protect).
 Thank you very much for providing this code. His codes license you can find [here](https://github.com/hjdhjd/homebridge-unifi-protect/blob/master/LICENSE.md).
 
 

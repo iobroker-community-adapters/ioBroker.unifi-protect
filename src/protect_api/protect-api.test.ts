@@ -1,12 +1,11 @@
-'use strict';
+import assert from 'node:assert/strict';
+import { MockAdapter } from '../../test/mock-adapter';
+import { ProtectApi } from './protect-api';
 
-const assert = require('node:assert/strict');
-const ProtectApi = require('./protect_api/protect-api');
-
-function createApi(protectport) {
-    const log = { error() {}, warn() {}, info() {}, debug() {}, silly() {} };
-    // @ts-expect-error only the used settings are given
-    return new ProtectApi({ protectip: 'nvr.local', protectport, username: 'user', password: 'pass' }, log);
+function createApi(protectport: number | string): ProtectApi {
+    const mock = new MockAdapter();
+    Object.assign(mock.config, { protectip: 'nvr.local', protectport });
+    return new ProtectApi(mock.asAdapter);
 }
 
 describe('ProtectApi', () => {
@@ -14,12 +13,13 @@ describe('ProtectApi', () => {
     for (const port of [8443, '8443']) {
         it(`uses the configured port ${JSON.stringify(port)} for all requests`, async () => {
             const api = createApi(port);
-            const urls = [];
-            // @ts-expect-error a stub is enough here
-            api.fetch = async url => {
-                urls.push(url);
-                return urls.length === 1 ? { headers: new Headers() } : null;
-            };
+            const urls: string[] = [];
+            Object.assign(api, {
+                fetch: (url: string) => {
+                    urls.push(url);
+                    return Promise.resolve(urls.length === 1 ? { headers: new Headers() } : null);
+                },
+            });
             assert.equal(await api.login(), false);
             api.unload();
 

@@ -1,10 +1,11 @@
-'use strict';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { MockAdapter } from '../../test/mock-adapter';
+import type { ImageStore } from '../lib/images';
+import type { ProtectApi } from './protect-api';
+import { ProtectUpdateEvents } from './protect-update-events';
 
-const assert = require('node:assert/strict');
-const { EventEmitter } = require('node:events');
-const ProtectUpdateEvents = require('./protect_api/protect-update-events');
-
-function frame(type, content) {
+function frame(type: number, content: unknown): Buffer {
     const data = Buffer.from(JSON.stringify(content));
     const header = Buffer.alloc(8);
     header[0] = type;
@@ -14,25 +15,25 @@ function frame(type, content) {
 }
 
 /** Send the payloads as camera updates and return the written values of isMotionDetected */
-function receive(cameraStates, payloads) {
+function receive(cameraStates: string[], payloads: unknown[]): unknown[] {
+    const mock = new MockAdapter();
+    mock.config.statesFilter.cameras = cameraStates;
+    const written: unknown[] = [];
+    mock.setStateAsync = (id, ...args: unknown[]) => {
+        if (id.endsWith('.isMotionDetected')) {
+            written.push([id, ...args]);
+        }
+        return Promise.resolve();
+    };
     const updatesWebsocket = new EventEmitter();
-    const written = [];
-    const log = { error: text => assert.fail(text), warn() {}, info() {}, debug() {}, silly() {} };
-    const events = Object.create(ProtectUpdateEvents.prototype);
-    Object.assign(events, {
-        lastMotion: {},
-        config: { statesFilter: { cameras: cameraStates, motions: [] } },
-        log,
-        protectApi: { updatesWebsocket, getFullNameById: id => id },
-        protect: {
-            setState: (id, val, ack) => id.endsWith('.isMotionDetected') && written.push([id, val, ack]),
-        },
-    });
-    events.configureUpdatesListener();
+    const api = { updatesWebsocket, getFullNameById: (id: string) => id } as unknown as ProtectApi;
+    new ProtectUpdateEvents(mock.asAdapter, api, {} as ImageStore).configureUpdatesListener();
+
     for (const payload of payloads) {
         const action = { action: 'update', id: 'cam1', modelKey: 'camera' };
         updatesWebsocket.emit('message', Buffer.concat([frame(1, action), frame(2, payload)]));
     }
+    assert.deepEqual(mock.errors, []);
     return written;
 }
 
