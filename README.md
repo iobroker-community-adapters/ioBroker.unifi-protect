@@ -73,7 +73,7 @@ This adapter would not have been possible without the great work of Peter Baumer
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 2.2.0 (2026-12-27)
 * (GermanBluefox) The images are stored in the instance's own storage, so vis is not required anymore. If vis is installed, they are still stored in `vis.0` too, and the URLs stay the same
 
 ### 2.1.2 (2026-12-26)
@@ -99,10 +99,6 @@ This adapter would not have been possible without the great work of Peter Baumer
 * (jkl2e) Keep the realtime events websocket alive with pings and reconnect immediately, so events are no longer lost during quiet periods
 * (jkl2e) Fix smart detection events being dropped as duplicates (event ids are UUIDs now)
 * (jkl2e) Fix wrong camera names in the log messages of realtime events
-
-### 1.0.1 (2024-06-06)
-* (Scrounger) A Problem accessing the 'manual snapshot' folder has been fixed.
-* (mcm1957) Dependencies have been updated
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 
