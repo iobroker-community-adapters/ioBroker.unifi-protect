@@ -43,12 +43,7 @@ export class UnifiProtect extends Adapter {
         } catch (error) {
             this.log.warn(`Cannot check if vis is installed: ${String(error)}`);
         }
-        await this.poll(true);
-        if (this.client.isUnifiOS) {
-            this.api = new ProtectApi(this);
-            this.events = new ProtectUpdateEvents(this, this.api, this.images);
-            await this.events.init();
-        }
+        await this.poll();
     }
 
     /** Is called when adapter shuts down - callback has to be called under any circumstances! */
@@ -77,7 +72,8 @@ export class UnifiProtect extends Adapter {
             this.updateLastMotionImages(cameraId, state.val);
             return;
         }
-        if (isWritableState(id)) {
+        // Acknowledged values come from the controller, so they must not be sent back
+        if (isWritableState(id) && !state.ack) {
             runInBackground(this, 'changeSetting', this.cameras.changeSetting(id, state.val));
         }
         if (name === 'manualSnapshot') {
@@ -124,19 +120,22 @@ export class UnifiProtect extends Adapter {
     }
 
     /** Read the cameras and events from the controller and schedule the next run */
-    private async poll(isFirstRun = false): Promise<void> {
+    private async poll(): Promise<void> {
         try {
             if (this.config.protectip !== '127.0.0.1') {
                 await this.client.renewToken(this.client.isTokenExpiring());
                 if (this.cameras.done && this.client.gotToken) {
-                    runInBackground(this, 'getCameraList', this.cameras.update(isFirstRun));
+                    runInBackground(this, 'getCameraList', this.cameras.update());
                 }
                 if (this.motions.done && this.client.gotToken) {
-                    runInBackground(this, 'getMotionEvents', this.motions.update(isFirstRun));
+                    runInBackground(this, 'getMotionEvents', this.motions.update());
                 }
             }
             if (this.api) {
                 runInBackground(this, 'refreshDevices', this.api.refreshDevices());
+            } else if (this.client.isUnifiOS) {
+                // The type of the controller is unknown until it was reachable for the first time
+                runInBackground(this, 'startRealtimeEvents', this.startRealtimeEvents());
             }
         } finally {
             this.pollTimer = this.setTimeout(
@@ -144,6 +143,12 @@ export class UnifiProtect extends Adapter {
                 this.config.interval * 1000,
             );
         }
+    }
+
+    private async startRealtimeEvents(): Promise<void> {
+        this.api = new ProtectApi(this);
+        this.events = new ProtectUpdateEvents(this, this.api, this.images);
+        await this.events.init();
     }
 
     /** Store the thumbnail and, if selected, a snapshot for the last motion of a camera */

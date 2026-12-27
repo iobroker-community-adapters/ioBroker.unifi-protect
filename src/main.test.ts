@@ -8,6 +8,9 @@ interface TestedAdapter extends MockAdapter {
     extendForeignObjectAsync(id: string, obj: unknown): Promise<void>;
     fixStateTypes(): Promise<void>;
     poll(): Promise<void>;
+    onStateChange(id: string, state: { val: unknown; ack: boolean }): void;
+    cameras: { changeSetting(id: string, val: unknown): Promise<void> };
+    startRealtimeEvents(): Promise<void>;
 }
 
 /** Load the adapter with a stub of the adapter base class */
@@ -53,5 +56,33 @@ describe('adapter', () => {
         answerWith(502);
         await adapter.poll();
         assert.equal(adapter.timers, 1);
+    });
+
+    it('poll() starts the realtime events as soon as the controller is reachable', async () => {
+        const adapter = createAdapter();
+        let started = 0;
+        adapter.startRealtimeEvents = () => {
+            started++;
+            return Promise.resolve();
+        };
+        answerWith(502);
+        await adapter.poll();
+        assert.equal(started, 0);
+        answerWith(200);
+        await adapter.poll();
+        assert.equal(started, 1);
+    });
+
+    it('sends only settings to the controller that were not acknowledged', () => {
+        const adapter = createAdapter();
+        const sent: unknown[] = [];
+        adapter.cameras.changeSetting = (id, val) => {
+            sent.push(val);
+            return Promise.resolve();
+        };
+        const id = `${NAMESPACE}.cameras.cam1.name`;
+        adapter.onStateChange(id, { val: 'from the controller', ack: true });
+        adapter.onStateChange(id, { val: 'from the user', ack: false });
+        assert.deepEqual(sent, ['from the user']);
     });
 });

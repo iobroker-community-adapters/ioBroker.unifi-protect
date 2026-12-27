@@ -24,7 +24,7 @@ describe('errors of the controller', () => {
         const client = new ControllerClient(adapter);
         const cameras = new Cameras(adapter, client, new StateStore(adapter), new ImageStore(adapter, client));
         answerWith(502);
-        await cameras.update(false);
+        await cameras.update();
         assert.equal(cameras.done, true);
         assert.deepEqual(mock.errors, ['getCameraList: Status Code: 502']);
     });

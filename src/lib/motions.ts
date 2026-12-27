@@ -30,6 +30,8 @@ export function limitEventsPerCamera(events: ProtectEvent[], limit: number): Pro
 export class MotionEvents {
     /** false while the last update is still running */
     done = true;
+    /** true until the controller has delivered the events for the first time */
+    private isFirstRun = true;
 
     constructor(
         private readonly adapter: ioBroker.Adapter,
@@ -39,7 +41,7 @@ export class MotionEvents {
     ) {}
 
     /** Read the events from the controller */
-    async update(isFirstRun: boolean): Promise<void> {
+    async update(): Promise<void> {
         this.done = false;
         try {
             const { config } = this.adapter;
@@ -56,7 +58,8 @@ export class MotionEvents {
                 this.states.createDevice('motions', 'Motion Events');
                 const currentEvents = limitEventsPerCamera(events, config.numMotions);
                 await this.deleteOldEvents(currentEvents);
-                await this.addEvents(currentEvents, isFirstRun);
+                await this.addEvents(currentEvents, this.isFirstRun);
+                this.isFirstRun = false;
             }
         } finally {
             this.done = true;
