@@ -1,38 +1,43 @@
-'use strict';
+import https from 'node:https';
+import { inspect } from 'node:util';
+import type { RequestInit, Response } from 'node-fetch' with { 'resolution-mode': 'import' };
+import WebSocket from 'ws';
+import type { ProtectBootstrap, ProtectCamera } from '../lib/types';
+import * as settings from './settings';
 
-const WebSocket = require('ws');
-const https = require('node:https');
-const settings = require('./settings');
-// node-fetch is an ES module, so the default export is a property here
-const { default: fetch, Headers, FetchError } = require('node-fetch');
-const util = require('node:util');
+const INSPECT_OPTIONS = { colors: true, depth: null, sorted: true };
 
-class ProtectApi {
-    // Initialize this instance with our login information.
-    /**
-     * @param {ioBroker.AdapterConfig} config
-     * @param {ioBroker.Logger} log
-     */
-    constructor(config, log) {
-        this.config = config;
-        this.log = log;
-        /** @type {any[] | null | undefined} */
-        this.Cameras = null;
-        /** @type {any} Last answer of the bootstrap request */
-        this.bootstrap = null;
-        /** @type {WebSocket | null} */
-        this.updatesWebsocket = null;
-        this.loginAge = 0;
-        this.headers = new Headers();
-        this.apiErrorCount = 0;
-        this.apiLastSuccess = 0;
-        this.updatesWebsocketConfigured = false;
-        this.onUpdatesWebsocketCreated = null; // Set by ProtectUpdateEvents to attach its message handler.
+/** Session, camera list and websocket of the realtime events. It is only used with UniFi OS. */
+export class ProtectApi {
+    updatesWebsocket: WebSocket | null = null;
+    /** true if the messages of the current websocket are processed */
+    updatesWebsocketConfigured = false;
+    /** Set by ProtectUpdateEvents to attach its message handler */
+    onUpdatesWebsocketCreated: (() => void) | null = null;
+
+    private readonly config: ioBroker.AdapterConfig;
+    private readonly log: ioBroker.Logger;
+    private cameras: ProtectCamera[] | null = null;
+    /** Last answer of the bootstrap request */
+    private bootstrap: ProtectBootstrap | null = null;
+    private loggedIn = false;
+    private loginAge = 0;
+    private headers = new Headers();
+    private httpsAgent: https.Agent | undefined;
+    private apiErrorCount = 0;
+    private apiLastSuccess = 0;
+    private heartbeatTimer: ioBroker.Timeout | undefined;
+    private pingTimer: ioBroker.Interval | undefined;
+    private reconnectTimer: ioBroker.Timeout | undefined;
+    private unloading = false;
+
+    constructor(private readonly adapter: ioBroker.Adapter) {
+        this.config = adapter.config;
+        this.log = adapter.log;
         this.clearLoginCredentials();
     }
 
-    async acquireToken() {
-        //Log it
+    private async acquireToken(): Promise<boolean> {
         this.log.info(`${this.config.protectip}: Start to acquire token.`);
 
         // We only need to acquire a token if we aren't already logged in, or we don't already have a token,
@@ -72,7 +77,7 @@ class ProtectApi {
         return false;
     }
 
-    async login() {
+    async login(): Promise<boolean> {
         const now = Date.now();
 
         // Is it time to renew our credentials?
@@ -123,7 +128,7 @@ class ProtectApi {
         return false;
     }
 
-    async bootstrapProtect() {
+    async bootstrapProtect(): Promise<boolean> {
         // Log us in if needed.
         if (!(await this.login())) {
             return false;
@@ -148,13 +153,11 @@ class ProtectApi {
         }
 
         // Now let's get our NVR configuration information.
-        /** @type {any} */
-        let data = null;
+        let data: ProtectBootstrap | null;
 
         try {
-            data = await response.json();
+            data = (await response.json()) as ProtectBootstrap | null;
         } catch {
-            data = null;
             this.log.error(
                 `${this.config.protectip}: Unable to parse response from UniFi Protect. Will retry again later.`,
             );
@@ -178,7 +181,7 @@ class ProtectApi {
         }
 
         // On launch, let the user know we made it.
-        const firstRun = this.bootstrap ? false : true;
+        const firstRun = !this.bootstrap;
         this.bootstrap = data;
 
         if (firstRun) {
@@ -188,16 +191,13 @@ class ProtectApi {
         }
 
         // Capture the bootstrap if we're debugging.
-        this.log.silly(util.inspect(this.bootstrap, { colors: true, depth: null, sorted: true }));
-
-        // Check for admin user privileges or role changes.
-        //this.checkAdminUserStatus(firstRun);
+        this.log.silly(inspect(this.bootstrap, INSPECT_OPTIONS));
 
         // We're good. Now connect to the event listener API.
         return this.launchUpdatesListener();
     }
 
-    async launchUpdatesListener() {
+    private async launchUpdatesListener(): Promise<boolean> {
         // If we already have a listener, we're already all set.
         if (this.updatesWebsocket) {
             return true;
@@ -209,7 +209,7 @@ class ProtectApi {
         }
 
         // Check again after the await: a parallel call may have connected in the meantime, or the adapter is stopping.
-        if (this.unloading) {
+        if (this.unloading || !this.bootstrap) {
             return false;
         }
         if (this.updatesWebsocket) {
@@ -228,26 +228,17 @@ class ProtectApi {
                 rejectUnauthorized: false,
             });
 
-            if (!ws) {
-                this.log.error('Unable to connect to the realtime update events API. Will retry again later.');
-                this.updatesWebsocket = null;
-                this.updatesWebsocketConfigured = false;
-                return false;
-            }
-
             this.updatesWebsocket = ws;
 
             // Setup our heartbeat to ensure we can revive our connection if needed.
-            this.updatesWebsocket.on('message', this.heartbeatUpdatesWebsocket.bind(this));
-            this.updatesWebsocket.on('open', this.heartbeatUpdatesWebsocket.bind(this));
-            this.updatesWebsocket.on('ping', this.heartbeatUpdatesWebsocket.bind(this));
-            this.updatesWebsocket.on('pong', this.heartbeatUpdatesWebsocket.bind(this)); // A pong to our own ping counts as a sign of life.
+            // A pong to our own ping counts as a sign of life.
+            for (const event of ['message', 'open', 'ping', 'pong']) {
+                ws.on(event, () => this.heartbeat());
+            }
 
             // Ping the controller ourselves, so the connection is not dropped during quiet periods without any events.
-            if (this.updatesWebsocketPingTimer) {
-                clearInterval(this.updatesWebsocketPingTimer);
-            }
-            this.updatesWebsocketPingTimer = setInterval(() => {
+            this.adapter.clearInterval(this.pingTimer);
+            this.pingTimer = this.adapter.setInterval(() => {
                 if (this.updatesWebsocket === ws && ws.readyState === WebSocket.OPEN) {
                     try {
                         ws.ping();
@@ -257,18 +248,14 @@ class ProtectApi {
                 }
             }, settings.PROTECT_EVENTS_PING_INTERVAL * 1000);
 
-            this.updatesWebsocket.on('close', () => {
+            ws.on('close', () => {
                 // Ignore events of an old websocket, they must not tear down a newer connection.
-                if (this.updatesWebsocket !== ws) {
-                    return;
+                if (this.updatesWebsocket === ws) {
+                    this.disconnect();
                 }
-                if (this.updatesWebsocketHeartbeatTimer) {
-                    clearTimeout(this.updatesWebsocketHeartbeatTimer);
-                }
-                this.disconnect();
             });
 
-            this.updatesWebsocket.on('error', error => {
+            ws.on('error', error => {
                 if (this.updatesWebsocket !== ws) {
                     return;
                 }
@@ -282,78 +269,58 @@ class ProtectApi {
             });
 
             // Attach the event processing right away, so no events are missed until the next checkTimer() run.
-            if (this.onUpdatesWebsocketCreated) {
-                this.onUpdatesWebsocketCreated();
-            }
+            this.onUpdatesWebsocketCreated?.();
 
             this.log.info(`${this.config.protectip}: Connected to the UniFi realtime update events API.`);
         } catch (error) {
-            this.log.error(`${this.config.protectip}: Error connecting to the realtime update events API: ${error}`);
+            this.log.error(
+                `${this.config.protectip}: Error connecting to the realtime update events API: ${String(error)}`,
+            );
         }
 
         return true;
     }
 
-    async refreshDevices() {
-        // Refresh the configuration from the NVR.
-        if (!(await this.bootstrapProtect())) {
+    /** Read the current camera list and make sure that the websocket is connected */
+    async refreshDevices(): Promise<boolean> {
+        if (!(await this.bootstrapProtect()) || !this.bootstrap) {
             return false;
         }
 
-        this.log.silly(util.inspect(this.bootstrap, { colors: true, depth: null, sorted: true }));
+        this.log.silly(inspect(this.bootstrap, INSPECT_OPTIONS));
 
-        const newDeviceList = this.bootstrap.cameras ? this.bootstrap.cameras : undefined;
+        const oldCameras = this.cameras ?? [];
+        const newCameras = this.bootstrap.cameras ?? [];
 
         // Notify the user about any new devices that we've discovered.
-        if (newDeviceList) {
-            for (const newDevice of newDeviceList) {
-                // We already know about this device.
-                if (this.Cameras != null && this.Cameras.some(x => x.mac === newDevice.mac)) {
-                    continue;
-                }
-
-                // We only want to discover managed devices.
-                if (!newDevice.isManaged) {
-                    continue;
-                }
-
-                // We've discovered a new device.
+        for (const camera of newCameras) {
+            // We only want to discover managed devices.
+            if (camera.isManaged && !oldCameras.some(({ mac }) => mac === camera.mac)) {
                 this.log.info(
-                    `${this.config.protectip}: Discovered ${newDevice.modelKey}: ${this.getDeviceName(newDevice, newDevice.name, true)}.`,
+                    `${this.config.protectip}: Discovered ${camera.modelKey}: ${this.getDeviceName(camera, true)}.`,
                 );
-
-                this.log.silly(util.inspect(newDevice, { colors: true, depth: null, sorted: true }));
+                this.log.silly(inspect(camera, INSPECT_OPTIONS));
             }
         }
 
         // Notify the user about any devices that have disappeared.
-        if (this.Cameras) {
-            for (const existingDevice of this.Cameras) {
-                // This device still is visible.
-                if (newDeviceList != null && newDeviceList.some(x => x.mac === existingDevice.mac)) {
-                    continue;
-                }
-
-                // We've had a device disappear.
-                this.log.debug(`${this.getFullName(existingDevice)}: Detected ${existingDevice.modelKey} removal.`);
-
-                this.log.silly(util.inspect(existingDevice, { colors: true, depth: null, sorted: true }));
+        for (const camera of oldCameras) {
+            if (!newCameras.some(({ mac }) => mac === camera.mac)) {
+                this.log.debug(`${this.getFullName(camera)}: Detected ${camera.modelKey} removal.`);
+                this.log.silly(inspect(camera, INSPECT_OPTIONS));
             }
         }
 
-        // Save the updated list of devices.
-        this.Cameras = newDeviceList;
+        this.cameras = newCameras;
         return true;
     }
 
-    heartbeatUpdatesWebsocket() {
-        // Clear out our last timer and set a new one.
-        if (this.updatesWebsocketHeartbeatTimer) {
-            clearTimeout(this.updatesWebsocketHeartbeatTimer);
-        }
+    /** The connection is alive, reconnect if there is no further sign of life */
+    private heartbeat(): void {
+        this.adapter.clearTimeout(this.heartbeatTimer);
 
         // We use terminate() to immediately destroy the connection, instead of close(), which waits for the close timer.
-        this.updatesWebsocketHeartbeatTimer = setTimeout(() => {
+        this.heartbeatTimer = this.adapter.setTimeout(() => {
             this.log.debug(
                 `${this.config.protectip}: No sign of life from the realtime update events API, reconnecting.`,
             );
@@ -361,19 +328,16 @@ class ProtectApi {
         }, settings.PROTECT_EVENTS_HEARTBEAT_INTERVAL * 1000);
     }
 
-    async fetch(url, options = { method: 'GET' }, logErrors = true, decodeResponse = true) {
-        let response;
-
+    /** Send a request, returns null after any error, which is already logged */
+    private async fetch(url: string, options: RequestInit): Promise<Response | null> {
+        // node-fetch is an ES module, which cannot be loaded with a static import from this CommonJS build
+        const { default: fetch, FetchError } = await import('node-fetch');
         const controller = new AbortController();
 
         // Ensure API responsiveness and guard against hung connections.
-        const timeout = setTimeout(() => {
+        const timeout = this.adapter.setTimeout(() => {
             controller.abort();
         }, 1000 * settings.PROTECT_API_TIMEOUT);
-
-        options.agent = this.httpsAgent;
-        options.headers = this.headers;
-        options.signal = controller.signal;
 
         try {
             const now = Date.now();
@@ -402,18 +366,12 @@ class ProtectApi {
                 this.apiErrorCount = 0;
             }
 
-            response = await fetch(url, options);
-
-            // In case of no response
-            if (response == null) {
-                this.log.error('Response is empty. Return null.');
-                return null;
-            }
-
-            // The caller will sort through responses instead of us.
-            if (!decodeResponse) {
-                return response;
-            }
+            const response = await fetch(url, {
+                ...options,
+                agent: this.httpsAgent,
+                headers: this.headers,
+                signal: controller.signal,
+            });
 
             // Bad username and password.
             if (response.status === 401) {
@@ -432,7 +390,7 @@ class ProtectApi {
             }
 
             // Some other unknown error occurred.
-            if (response != null && !response.ok) {
+            if (!response.ok) {
                 this.apiErrorCount++;
                 this.log.error(`API access error: ${response.status} - ${response.statusText}`);
                 return null;
@@ -461,78 +419,57 @@ class ProtectApi {
                         break;
 
                     default:
-                        if (logErrors) {
-                            this.log.error(error.message);
-                        }
+                        this.log.error(error.message);
                 }
             } else {
                 this.log.error(
-                    `${this.config.protectip}: Controller API connection terminated because it was taking too long. This error can usually be safely ignored. Error: ${error}`,
+                    `${this.config.protectip}: Controller API connection terminated because it was taking too long. This error can usually be safely ignored. Error: ${String(error)}`,
                 );
             }
 
             return null;
         } finally {
             // Clear out our response timeout if needed.
-            clearTimeout(timeout);
+            this.adapter.clearTimeout(timeout);
         }
     }
 
-    getDeviceName(camera, name = camera.name, cameraInfo = false) {
-        // Validate our inputs.
-        if (!camera) {
-            return '';
-        }
-
-        // A completely enumerated device will appear as:
-        // Camera [Camera Type] (address: IP address, mac: MAC address).
-        return `${name} [${camera.type}]${cameraInfo ? ` (address: ${camera.host} mac: ${camera.mac})` : ''}`;
+    /** Camera [Camera Type] (address: IP address mac: MAC address) */
+    private getDeviceName(camera: ProtectCamera, withAddress = false): string {
+        return `${camera.name} [${camera.type}]${withAddress ? ` (address: ${camera.host} mac: ${camera.mac})` : ''}`;
     }
 
-    // Utility to generate a nicely formatted NVR and device string.
-    getFullName(camera) {
-        const cameraName = this.getDeviceName(camera);
-
-        // Returns: NVR [NVR Type] Camera [Camera Type]
-        return this.config.protectip + (cameraName.length > 0 ? ` ${cameraName}` : '');
+    /** NVR Camera [Camera Type] */
+    private getFullName(camera: ProtectCamera | undefined): string {
+        return this.config.protectip + (camera ? ` ${this.getDeviceName(camera)}` : '');
     }
 
-    getFullNameById(cameraid) {
-        try {
-            this.log.debug(`[getFullNameById][CAMERAID: ${cameraid}]`);
-            if (this.Cameras == null) {
-                return 'Not initialized properly';
-            }
-            const camera = this.Cameras.find(x => x.id === cameraid);
-            const cameraName = this.getDeviceName(camera);
-
-            // Returns: NVR [NVR Type] Camera [Camera Type]
-            return this.config.protectip + (cameraName.length > 0 ? ` ${cameraName}` : '');
-        } catch (error) {
-            this.log.error(`[getFullNameById] <${error}>, [CAMERAID: ${cameraid}]`);
-        }
+    getFullNameById(cameraId: string): string {
+        // Events may arrive before the camera list
+        return this.cameras
+            ? this.getFullName(this.cameras.find(({ id }) => id === cameraId))
+            : 'Not initialized properly';
     }
 
-    /** Address of the controller with the configured port. The polling in main.js uses the same port. */
-    host() {
+    /** Address of the controller with the configured port. The polling uses the same port. */
+    private host(): string {
         return this.config.protectport ? `${this.config.protectip}:${this.config.protectport}` : this.config.protectip;
     }
 
-    bootstrapUrl() {
+    bootstrapUrl(): string {
         return `https://${this.host()}/proxy/protect/api/bootstrap`;
     }
 
-    authUrl() {
+    authUrl(): string {
         return `https://${this.host()}/api/auth/login`;
     }
 
-    updatesUrl() {
+    updatesUrl(): string {
         return `wss://${this.host()}/proxy/protect/ws/updates`;
     }
 
-    clearLoginCredentials() {
+    private clearLoginCredentials(): void {
         this.log.debug(`${this.config.protectip}: Clearing Login Credentials!`);
-        this.isAdminUser = false;
         this.loggedIn = false;
         this.loginAge = 0;
 
@@ -546,33 +483,24 @@ class ProtectApi {
         // We want the initial agent to be connection-agnostic, except for certificate validate since Protect uses self-signed certificates.
         // and we want to disable TLS validation, at a minimum. We want to take advantage of the fact that it supports keepalives to reduce
         // workloads, but we deal with that elsewhere in acquireToken.
-        if (this.httpsAgent) {
-            this.httpsAgent.destroy();
-        }
+        this.httpsAgent?.destroy();
         this.httpsAgent = new https.Agent({ rejectUnauthorized: false });
     }
 
-    disconnect() {
+    private disconnect(): void {
         this.log.debug(`${this.config.protectip}: Disconnecting websocket!`);
         const ws = this.updatesWebsocket;
         this.updatesWebsocket = null;
         this.updatesWebsocketConfigured = false;
-        if (this.updatesWebsocketHeartbeatTimer) {
-            clearTimeout(this.updatesWebsocketHeartbeatTimer);
-        }
-        if (this.updatesWebsocketPingTimer) {
-            clearInterval(this.updatesWebsocketPingTimer);
-        }
-        this.updatesWebsocketPingTimer = null;
-        if (ws) {
-            ws.terminate();
-        }
+        this.adapter.clearTimeout(this.heartbeatTimer);
+        this.adapter.clearInterval(this.pingTimer);
+        ws?.terminate();
 
         // Reconnect shortly after an established connection was lost instead of waiting for the next polling cycle.
         // Only if a websocket existed, so an unreachable controller does not cause a reconnect loop.
         if (ws && !this.unloading && !this.reconnectTimer) {
-            this.reconnectTimer = setTimeout(() => {
-                this.reconnectTimer = null;
+            this.reconnectTimer = this.adapter.setTimeout(() => {
+                this.reconnectTimer = undefined;
                 if (!this.unloading && !this.updatesWebsocket) {
                     this.refreshDevices().catch(e =>
                         this.log.debug(`${this.config.protectip}: Reconnect failed: ${e}`),
@@ -582,16 +510,9 @@ class ProtectApi {
         }
     }
 
-    unload() {
+    unload(): void {
         this.unloading = true;
-        if (this.reconnectTimer) {
-            clearTimeout(this.reconnectTimer);
-        }
+        this.adapter.clearTimeout(this.reconnectTimer);
         this.clearLoginCredentials();
-        if (this.updatesWebsocketHeartbeatTimer) {
-            clearTimeout(this.updatesWebsocketHeartbeatTimer);
-        }
     }
 }
-
-module.exports = ProtectApi;

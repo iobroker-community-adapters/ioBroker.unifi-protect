@@ -1,3 +1,4 @@
 package.json
 package-lock.json
-protect_api/LICENSE.md
+src/protect_api/LICENSE.md
+build/
